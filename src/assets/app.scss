@@ -1,0 +1,22 @@
+
+.day-time-cell {
+  position: relative;
+  text-align: center;
+  vertical-align: middle;
+  background: linear-gradient(to top right, transparent calc(50% - 1px), #d1d5db, transparent calc(50% + 1px));
+}
+
+.day-time-cell{
+    .day-text {
+        position: absolute;
+        bottom: 20px; /* Adjust position */
+        left: 20px; /* Adjust position */
+        z-index: 2;
+    }
+    .time-text {
+        position: absolute;
+        top: 20px; /* Adjust position */
+        right: 20px; /* Adjust position */
+        z-index: 2;
+    }
+}

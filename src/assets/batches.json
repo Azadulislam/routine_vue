@@ -1,0 +1,54 @@
+[
+    {
+        "model": "batch.batch",
+        "pk": 1,
+        "fields": {
+            "batch_name": "1st Batch",
+            "slug": "department-of-cse-1st-batch",
+            "department": 1,
+            "start_year": 2023,
+            "end_year": 2027,
+            "advisor": null,
+            "status": 1
+        }
+    },
+    {
+        "model": "batch.batch",
+        "pk": 4,
+        "fields": {
+            "batch_name": "2020",
+            "slug": "computer-science-and-engineering-2020",
+            "department": 1,
+            "start_year": 2020,
+            "end_year": 2024,
+            "advisor": null,
+            "status": 21
+        }
+    },
+    {
+        "model": "batch.batch",
+        "pk": 2,
+        "fields": {
+            "batch_name": "2nd Batch",
+            "slug": "department-of-cse-2nd-batch",
+            "department": 1,
+            "start_year": 2024,
+            "end_year": 2028,
+            "advisor": null,
+            "status": 1
+        }
+    },
+    {
+        "model": "batch.batch",
+        "pk": 3,
+        "fields": {
+            "batch_name": "3rd Batch",
+            "slug": "department-of-cse-3rd-batch",
+            "department": 1,
+            "start_year": 2025,
+            "end_year": 2029,
+            "advisor": null,
+            "status": 1
+        }
+    }
+]

@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.my-app-dark, .my-app-dark *));
+
+.routineTable tbody td{
+    @apply py-2 px-4 border border-gray-300 text-center;
+}
+.routineTable tbody td.break{
+    @apply bg-yellow-100 text-center font-medium;
+}

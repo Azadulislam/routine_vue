@@ -1,0 +1,1 @@
+in src\views\Routine.vue load years form src\assets\years.json and formate years after load to show on select
