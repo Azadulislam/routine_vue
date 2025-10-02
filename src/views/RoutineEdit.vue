@@ -8,7 +8,6 @@
                 <p class="text-gray-600 dark:text-gray-400">Class Routine Fall-2025 (1st Batch, 3rd Year 1st Semester)</p>
                 <p class="text-gray-500 dark:text-gray-500 text-sm">(Effective from 18-08-2025)</p>
             </div>
-
             <div class="overflow-x-auto">
                 <table class="min-w-full bg-white dark:bg-gray-800 border border-gray-300 border-collapse routineTable">
                     <thead>
@@ -35,15 +34,15 @@
                                             :class="{
                                                 'bg-yellow-100 text-center font-medium dark:bg-yellow-600': slot.type === 'break',
                                                 'bg-blue-100 text-center font-medium dark:bg-blue-600': slot.type === 'lunch',
-                                                'relative group': slot.type === 'class' || slot.type === 'empty',
+                                                'relative group': slot.type === 'Available' || slot.type === 'empty',
                                                 'py-2 px-4 border border-gray-300': true
                                             }"
-                                            @click="(slot.type === 'class' || slot.type === 'empty') && openEditModal(dayData.id, slot.id)"
+                                            @click="(slot.type === 'Available' || slot.type === 'empty') && openEditModal(dayData.id, slot.id)"
                                         >
-                                            <div v-if="slot.type === 'class'">
-                                                {{ slot.course }} <br/>
-                                                {{ slot.teacher }} <br/>
-                                                {{ slot.room }}
+                                            <div v-if="slot.type === 'Available'">
+                                                {{ slot.course?.course_code || slot.course }} <br/>
+                                                {{ slot.teacher?.teacher_code || slot.teacher }} <br/>
+                                                {{ slot.room?.room_number || slot.room }}
                                                 <span v-if="slot.note"><br>{{ slot.note }}</span>
                                             </div>
                                             <div v-else-if="slot.type === 'break' || slot.type === 'lunch'">
@@ -107,7 +106,7 @@
     <Dialog v-model:visible="isEditModalVisible" modal header="Edit Slot" :style="{ width: '350px' }">
         <div class="p-fluid">
             <div class="field mb-4">
-                <label for="course" class="font-bold block mb-2">Course</label>
+                <label for="course" class="font-bold block mb-2">Course {{ editedSlot.course }}</label>
                     <Select id="course" v-model="editedSlot.course" :options="courses" optionLabel="name" optionValue="code" placeholder="Select a Course" class="w-full" @change="courseError = ''" :loading="loadingCourses" optionDisabled="disabled">
                     <template #option="slotProps">
                         <div class="flex flex-col">
@@ -180,7 +179,7 @@
     const slotToEdit = ref(null);
     const days = ref(daysData || []);
     const timeslots = ref(timeslotsData || []);
-
+    const courses = ref([]); 
     
 
     // Function to initialize routineData based on days and timeslots
@@ -208,7 +207,7 @@
             return {
                 day: day.name,
                 status: day.status, // Add status here
-                id: day.id, // Assign day index as id
+                id: dayIndex, // Assign day index as id
                 slots: daySlots
             };
         }).filter(day => day !== null); // Filter out null entries
@@ -218,43 +217,79 @@
         };
     };
     const initializeRoutineData = () => {
-        const initialRoutineHead = ref({
+        const routineHead = ref({
             department: routineStore.routineData?.department || null,
             year: routineStore.routineData?.year || null,
             batch: routineStore.routineData?.batch || null,
             semester: routineStore.routineData?.semester || null,
         })
         const routine = routineStore.routineData;
-        const initialRoutine = days.value.map((day, dayIndex) => {
+        const initialRoutineD = days.value.map((day, dayIndex) => {
             if (!day) return null; // Defensive check
-            const daySlots = timeslots.value.map((timeslot, timeslotIndex) => ({
-                slotIndex: timeslot.slot_name, // Using slot_name as slotIndex for now
-                type: timeslot.status === 'Break' ? (timeslot.slot_name.includes('Lunch') ? 'lunch' : 'break') : 'empty',
-                content: timeslot.status === 'Break' ? timeslot.slot_name : '',
-                course: routine.routine_data?.find(r => r.time_slot === timeslot.id)?.course || null,
-                teacher: null,
-                room: null,
-                colspan: 1, // Default colspan
-                id: timeslot.id, // Assign timeslot index as id
-                start_time: timeslot.start_time,
-                end_time: timeslot.end_time,
-            }));
+            const daySlots = timeslots.value.map((timeslot, timeslotIndex) => {
+                const course = routine.routine_data?.find(r => parseInt(r.time_slot) === parseInt(timeslot.id) && parseInt(r.day_of_week) === parseInt(day.id))?.course || null;
+                return {
+                    slotIndex: timeslot.slot_name, // Using slot_name as slotIndex for now
+                    type: timeslot.status === 'Break' ? (timeslot.slot_name.includes('Lunch') ? 'lunch' : 'break') : timeslot.status,
+                    content: timeslot.status === 'Break' ? timeslot.slot_name : '',
+                    course: course || null,
+                    teacher: routine.routine_data?.find(r => parseInt(r.time_slot) === parseInt(timeslot.id) && parseInt(r.day_of_week) === parseInt(day.id))?.teacher || null,
+                    room: routine.routine_data?.find(r => parseInt(r.time_slot) === parseInt(timeslot.id) && parseInt(r.day_of_week) === parseInt(day.id))?.room || null,
+                    colspan: parseInt(course?.credit_hours || 1),
+                    id: timeslot.id, // Assign timeslot index as id
+                    start_time: timeslot.start_time,
+                    end_time: timeslot.end_time,
+                }
+            });
             return {
                 day: day.name,
-                status: day.status, // Add status here
-                id: dayIndex, // Assign day index as id
+                status: day.status,
+                id: day.id,
                 slots: daySlots
             };
         }).filter(day => day !== null); // Filter out null entries
         routineData.value = {
-            ...initialRoutineHead.value,
-            days: initialRoutine
+            ...routineHead.value,
+            days: initialRoutineD
         };
-        console.log(routineData.value)
     };
 
     const teachers = ref([]);
-
+    const getCourse = async () =>{
+        loadingCourses.value = true;
+        const routine = routineStore.routineData;
+        console.log('cs', slotToEdit.value)
+        if (routine && routine.department && routine.year && routine.semester && routine.batch) {
+            try {
+                const response = await apiClient.post('/courses/get_courses_for_routine/', {
+                    department: routine.department.slug,
+                    year: routine.year.slug,
+                    semester: routine.semester.slug,
+                    batch: routine.batch.slug,
+                    timeslot: currentTimeslotId.value,
+                });
+                courses.value = response.data.map(course => ({
+                    name: `${course.code} - ${course.name}`,
+                    code: course.id,
+                    id: course.code,
+                    course_code: course.code,
+                    status: course.status,
+                    disabled: course.status !== 'Available' && slotToEdit.value.course?.id !== course.id,
+                    teachers: course.teachers
+                }));
+                console.log(courses)
+            } catch (error) {
+                console.error('Error fetching courses:', error);
+                toast.add({ severity: 'error', summary: 'Error', detail: error.response.data.error , life: 3000 });
+            } finally {
+                loadingCourses.value = false;
+            }
+        } else {
+            fetchRoutine();
+            toast.add({ severity: 'warn', summary: 'Warning', detail: 'Routine not fully created. Cannot fetch courses.', life: 3000 });
+            loadingCourses.value = false;
+        }
+    }
     watch(() => editedSlot.value?.course, (newCourseId) => {
         teachers.value = [];
         if (editedSlot.value) {
@@ -266,6 +301,8 @@
                 teachers.value = selectedCourse.teachers.map(t => ({
                     name: `${t.first_name} ${t.last_name}`,
                     code: t.slug,
+                    slug: t.code,
+                    teacher_code: t.code,
                     status: t.status,
                     disabled: t.status.slug !== 'active-teacher'
                 }));
@@ -277,22 +314,9 @@
                 }
             }
         }
-    });
+    });                        
 
-    const courses = ref([                                                                 
-       { name: 'Web Based Application Lab/Project', code: 'CSE 3100' },                                   
-       { name: 'Database Systems', code: 'CSE 3101' },                                                    
-       { name: 'Database Systems Sessional', code: 'CSE 3102' },                                          
-       { name: 'Data Communication', code: 'CSE 3103' },                                                  
-       { name: 'Data Communication Sessional', code: 'CSE 3104' },                                        
-       { name: 'Microprocessors and Assembly Language', code: 'CSE 3105' },                               
-       { name: 'Microprocessors and Assembly Language Sessional', code: 'CSE 3106' },                     
-       { name: 'Technical Writing and Presentation Sessional', code: 'CSE 3108' },                        
-       { name: 'Mathematics-V', code: 'Math 3101' },                                                      
-       { name: 'Industrial Law and Safety Management', code: 'Hum 3101' },       
-]);                         
-
-    const openEditModal = (dayId, timeslotId) => {
+    const openEditModal = async (dayId, timeslotId) => {
         currentDayIndex.value = dayId;
         currentTimeslotId.value = timeslotId;
         const dayData = routineData.value.days.find(day => day.id === dayId);
@@ -302,12 +326,12 @@
             return;
         }
         slotToEdit.value = dayData.slots.find(slot => slot.id === timeslotId);
+        await getCourse();
         editedSlot.value = {
-            course: slotToEdit.value.course || null,
-            teacher: slotToEdit.value.teacher || null,
+            course: slotToEdit.value.course?.id || slotToEdit.value.course,
+            teacher: slotToEdit.value.teacher?.slug || slotToEdit.value.teacher,
         };
         isEditModalVisible.value = true;
-        getCourse();
     };
 
     const saveEditedSlot = async () => {
@@ -349,9 +373,11 @@
                 teacher: editedSlot.value.teacher,
                 routine: routineStore.routineData.slug,
             });
+            const selectedCourse = courses.value.find(c => c.code === editedSlot.value.course);
+            const selectedTeacher = teachers.value.find(t => t.code === editedSlot.value.teacher);
 
-            slot.course = editedSlot.value.course;
-            slot.teacher = editedSlot.value.teacher;
+            slot.course = selectedCourse ? { name: selectedCourse.name, code: selectedCourse.code, course_code: selectedCourse.course_code } : null;
+            slot.teacher = selectedTeacher ? { teacher_name: selectedTeacher.name, code: selectedTeacher.code, teacher_code: selectedTeacher.teacher_code } : null;
             // If the slot was empty, change its type to 'class'
             if (slot.type === 'empty' && (slot.course || slot.teacher)) {
                 slot.type = 'class';
@@ -405,7 +431,6 @@
     };
     const fetchRoutine = async () => {
         try {
-            console.log('fethcih')
             const routineResponse = await apiClient.get(`/routines/${routineSlug}`);
             console.log(routineResponse.data);
             // singleRoutine.value = routineResponse.data;
@@ -415,42 +440,12 @@
             console.error('Error fetching data:', error);
         }
     }
-    const getCourse = async () =>{
-        loadingCourses.value = true;
-        const routine = routineStore.routineData;
-        if (routine && routine.department && routine.year && routine.semester && routine.batch) {
-            try {
-                const response = await apiClient.post('/courses/get_courses_for_routine/', {
-                    department: routine.department.slug,
-                    year: routine.year.slug,
-                    semester: routine.semester.slug,
-                    batch: routine.batch.slug,
-                    timeslot: currentTimeslotId.value,
-                });
-                courses.value = response.data.map(course => ({
-                    name: `${course.code} - ${course.name}`,
-                    code: course.id,
-                    status: course.status,
-                    disabled: course.status !== 'Available',
-                    teachers: course.teachers
-                }));
-            } catch (error) {
-                console.error('Error fetching courses:', error);
-                toast.add({ severity: 'error', summary: 'Error', detail: error.response.data.error , life: 3000 });
-            } finally {
-                loadingCourses.value = false;
-            }
-        } else {
-            console.log('routine not created');
-            fetchRoutine();
-            toast.add({ severity: 'warn', summary: 'Warning', detail: 'Routine not fully created. Cannot fetch courses.', life: 3000 });
-            loadingCourses.value = false;
-        }
-    }
+    
     onMounted(async () => {
         if (!routineStore.routineData || (Array.isArray(routineStore.routineData) && routineStore.routineData.length === 0)) {
             fetchRoutine();
+        }else{
+            initializeRoutineData();
         }
-        // routineData.value = routineStore.routineData; // Re-add this line
     });
 </script>

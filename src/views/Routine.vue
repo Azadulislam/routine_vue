@@ -307,10 +307,9 @@ const viewRoutine = (id) => {
 
 const editRoutine = async (id) => {
   try {
-    // const routineResponse = await apiClient.get(`/routine-data/${id}`);
-    // routineStore.setRoutineData(routineResponse.data);
+    const routineResponse = await apiClient.get(`/routines/${id}`);
+    routineStore.setRoutineData(routineResponse.data);
     router.push({ name: 'RoutineEdit', params: { slug: id } });
-    console.log('Editing routine with ID:', id);
   } catch (error) {
     console.error('Error fetching routine data for editing:', error);
   }
