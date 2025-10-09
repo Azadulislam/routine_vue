@@ -40,7 +40,7 @@
                                             @click="(slot.type === 'Available' || slot.type === 'empty') && openEditModal(dayData.id, slot.id)"
                                         >
                                             <div v-if="slot.type === 'Available'">
-                                                {{ slot.course?.course_code || slot.course }} <br/>
+                                                {{ slot.course?.course_code || slot.course }}<br/>
                                                 {{ slot.teacher?.teacher_code || slot.teacher }} <br/>
                                                 {{ slot.room?.room_number || slot.room }}
                                                 <span v-if="slot.note"><br>{{ slot.note }}</span>
@@ -51,7 +51,8 @@
                                             <div v-else-if="slot.type === 'empty'">
                                                 <!-- Empty slot content -->
                                             </div>
-                                            <i class="pi pi-pencil absolute top-1 right-1 text-gray-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200" v-if="slot.type === 'class' || slot.type === 'empty'"></i>
+                                            <i class="pi pi-pencil absolute top-1 right-1 text-gray-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200" v-if="slot.type === 'Available' || slot.type === 'empty'"></i>
+                                            <i class="pi pi-trash absolute top-1 right-6 text-red-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10" v-if="slot.course || slot.teacher || slot.room" @click.stop="clearSlot(dayData.id, slot.id)"></i>
                                         </td>
                                     </template>
                                 </template>
@@ -106,7 +107,7 @@
     <Dialog v-model:visible="isEditModalVisible" modal header="Edit Slot" :style="{ width: '350px' }">
         <div class="p-fluid">
             <div class="field mb-4">
-                <label for="course" class="font-bold block mb-2">Course {{ editedSlot.course }}</label>
+                <label for="course" class="font-bold block mb-2">Course</label>
                     <Select id="course" v-model="editedSlot.course" :options="courses" optionLabel="name" optionValue="code" placeholder="Select a Course" class="w-full" @change="courseError = ''" :loading="loadingCourses" optionDisabled="disabled">
                     <template #option="slotProps">
                         <div class="flex flex-col">
@@ -241,6 +242,9 @@
                     end_time: timeslot.end_time,
                 }
             });
+            // console.log('daySlots', daySlots)
+            slotColspan(daySlots);
+            
             return {
                 day: day.name,
                 status: day.status,
@@ -258,7 +262,6 @@
     const getCourse = async () =>{
         loadingCourses.value = true;
         const routine = routineStore.routineData;
-        console.log('cs', slotToEdit.value)
         if (routine && routine.department && routine.year && routine.semester && routine.batch) {
             try {
                 const response = await apiClient.post('/courses/get_courses_for_routine/', {
@@ -267,12 +270,14 @@
                     semester: routine.semester.slug,
                     batch: routine.batch.slug,
                     timeslot: currentTimeslotId.value,
+                    day_of_week: currentDayIndex.value,
                 });
                 courses.value = response.data.map(course => ({
-                    name: `${course.code} - ${course.name}`,
+                    name: `${course.code} - ${course.name} - ${parseInt(course.credit_hours || 1)}`,
                     code: course.id,
                     id: course.code,
                     course_code: course.code,
+                    credit_hours: parseInt(course.credit_hours || 1),
                     status: course.status,
                     disabled: course.status !== 'Available' && slotToEdit.value.course?.id !== course.id,
                     teachers: course.teachers
@@ -333,7 +338,35 @@
         };
         isEditModalVisible.value = true;
     };
-
+    const slotColspan = (daySlots) => {
+        let i = 0;
+        let tempColspan = 0;
+        while (i < daySlots.length) {
+            const colspan = daySlots[i].colspan || 1;
+            let remainingColspan = 0;
+            if (colspan > 1) {
+                for (let j = 1; j < colspan; j++) {
+                    console.log('daySlots', i, j, colspan, daySlots[i])
+                    if(daySlots[i + j].type === 'break' || daySlots[i + j].type === 'lunch'){
+                        daySlots[i].colspan = j;
+                        remainingColspan = j - colspan;
+                        tempColspan = colspan - j;
+                        console.log('remainingColspan', remainingColspan, tempColspan)
+                        daySlots[i + j + 1] = { ...daySlots[i], colspan: tempColspan, type: 'Available',  slotIndex: daySlots[i + j + 1].slotIndex, id: daySlots[i + j + 1].id, start_time: daySlots[i + j + 1].start_time, end_time: daySlots[i + j + 1].end_time };
+                        console.log(daySlots[i + j + 1]) 
+                        j = j + 1;
+                        daySlots[i + j + 1] = { ...daySlots[i + j + 1], type: 'hidden'};
+                        continue;
+                    }
+                    console.log(daySlots[i + j ]) 
+                    if (i + j < daySlots.length) {
+                        daySlots[i + j].type = 'hidden';
+                    }
+                }
+            }
+            i += colspan;
+        }
+    }
     const saveEditedSlot = async () => {
         courseError.value = '';
         teacherError.value = '';
@@ -364,8 +397,36 @@
             return;
         }
 
+        const selectedCourse = courses.value.find(c => c.code === editedSlot.value.course);
+        const currentSlotIndex = dayData.slots.indexOf(slot);
+
+        if (selectedCourse && selectedCourse.credit_hours > 1) {
+            const originalColspan = slot.colspan || 1;
+            for (let i = 1; i < selectedCourse.credit_hours; i++) {
+                const nextSlotIndex = currentSlotIndex + i;
+                if (nextSlotIndex > dayData.slots.length) {
+                    generalError.value = `Course with ${selectedCourse.credit_hours} credit hours exceeds the available time slots.`;
+                    return;
+                }
+                
+                // If we are still within the bounds of the original course, we can ignore the check
+                if (i < originalColspan) {
+                    continue;
+                }
+                
+                const nextSlot = dayData.slots[nextSlotIndex];
+                console.log(nextSlot)
+                if (nextSlot && (nextSlot.type !== 'break' && nextSlot.type !== 'lunch')) {
+                    if(nextSlot.course){
+                        generalError.value = `Next time slot is booked. Cannot save course with ${selectedCourse.credit_hours} credit hours.`;
+                        return;
+                    }
+                }
+            }
+        }
+
         try {
-            console.log(routineStore.routineData.slug);
+            console.log('routine', routineStore.routineData);
             const response = await apiClient.post('/routine-data/', {
                 day_of_week: dayData.id,
                 time_slot: slot.id,
@@ -380,12 +441,10 @@
             slot.teacher = selectedTeacher ? { teacher_name: selectedTeacher.name, code: selectedTeacher.code, teacher_code: selectedTeacher.teacher_code } : null;
             // If the slot was empty, change its type to 'class'
             if (slot.type === 'empty' && (slot.course || slot.teacher)) {
-                slot.type = 'class';
+                slot.type = 'Available';
             }
-
-            // Update the store
-            routineStore.setRoutineData(routineData.value);
-
+            slot.colspan = selectedCourse.credit_hours || 1;
+            slotColspan(dayData.slots);     
             isEditModalVisible.value = false;
             editedSlot.value = null;
             currentDayIndex.value = null;
@@ -422,6 +481,53 @@
         generalError.value = '';
     };
     initializeRoutine();
+
+    const clearSlot = async (dayId, timeslotId) => {
+        if (!confirm('Are you sure you want to clear this slot?')) {
+            return;
+        }
+
+        try {
+            await apiClient.delete('/routine-data/delete_slot/', {
+                data: {
+                    day_of_week: dayId,
+                    time_slot: timeslotId,
+                    routine: routineStore.routineData.slug,
+                }
+            });
+
+            const dayData = routineData.value.days.find(day => day.id === dayId);
+            const slot = dayData.slots.find(s => s.id === timeslotId);
+
+            if (slot) {
+                const originalColspan = slot.colspan || 1;
+                slot.course = null;
+                slot.teacher = null;
+                slot.room = null;
+                slot.type = 'empty';
+                slot.colspan = 1;
+
+                // Restore hidden slots
+                const currentSlotIndex = dayData.slots.indexOf(slot);
+                for (let i = 1; i < originalColspan; i++) {
+                    const nextSlotIndex = currentSlotIndex + i;
+                    if (nextSlotIndex < dayData.slots.length) {
+                        const nextSlot = dayData.slots[nextSlotIndex];
+                        if (nextSlot.type === 'hidden') {
+                            nextSlot.type = 'empty';
+                        }
+                    }
+                }
+                slotColspan(dayData.slots);
+            }
+
+            toast.add({ severity: 'success', summary: 'Success', detail: 'Slot cleared successfully.', life: 3000 });
+        } catch (error) {
+            console.error('Error clearing slot:', error);
+            toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to clear slot.', life: 3000 });
+        }
+    };
+
     const closeEditModal = () => {
         isEditModalVisible.value = false;
         editedSlot.value = null;
