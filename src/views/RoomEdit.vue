@@ -1,30 +1,31 @@
 <template>
     <div class="container mx-auto py-4">
-        <div class="bg-white rounded-lg py-6 mb-6">
+        <Toast />
+        <div class="bg-white dark:bg-gray-800 rounded-lg py-6 mb-6">
             <div class="text-center mb-6">
-                <h2 class="text-2xl font-bold text-gray-800 mb-1">Ahsania Mission University of Science & Technology</h2>
-                <h3 class="text-xl font-semibold text-gray-700 mb-2">Department of Computer Science and Engineering</h3>
-                <p class="text-gray-600">Class Routine Fall-2025 (1st Batch, 3rd Year 1st Semester)</p>
-                <p class="text-gray-500 text-sm">(Effective from 18-08-2025)</p>
+                <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-1">Ahsania Mission University of Science & Technology</h2>
+                <h3 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">Department of Computer Science and Engineering</h3>
+                <p class="text-gray-600 dark:text-gray-400">Class Routine Fall-2025 (1st Batch, 3rd Year 1st Semester)</p>
+                <p class="text-gray-500 dark:text-gray-500 text-sm">(Effective from 18-08-2025)</p>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="min-w-full bg-white border border-gray-300 border-collapse routineTable">
+                <table class="min-w-full bg-white dark:bg-gray-800 border border-gray-300 border-collapse routineTable">
                     <thead>
-                        <tr class="bg-gray-100">
-                            <th rowspan="2" class="day-time-cell py-2 px-4 border border-gray-300 text-sm font-semibold text-gray-700 relative overflow-hidden">
+                        <tr class="bg-gray-100 dark:bg-gray-700">
+                            <th rowspan="2" class="day-time-cell py-2 px-4 border border-gray-300 text-sm font-semibold text-gray-700 dark:text-gray-200 relative overflow-hidden">
                                 <span class="day-text">Day</span>
                                 <span class="time-text">Time</span>
                             </th>
-                            <th v-for="timeslot in timeslots" :key="timeslot.timeslot_id" class="py-2 px-4 border border-gray-300 text-center text-sm font-semibold text-gray-700">{{ timeslot.slot_name }}</th>
+                            <th v-for="timeslot in timeslots" :key="timeslot.timeslot_id" class="py-2 px-4 border border-gray-300 text-center text-sm font-semibold text-gray-700 dark:text-gray-200">{{ timeslot.slot_name }}</th>
                         </tr>
-                        <tr class="bg-gray-100">
-                            <th v-for="timeslot in timeslots" :key="timeslot.timeslot_id" class="py-2 px-4 border border-gray-300 text-center text-sm font-semibold text-gray-700">{{ timeslot.start_time.substring(0, 5) }}-{{ timeslot.end_time.substring(0, 5) }}</th>
+                        <tr class="bg-gray-100 dark:bg-gray-700">
+                            <th v-for="timeslot in timeslots" :key="timeslot.timeslot_id" class="py-2 px-4 border border-gray-300 text-center text-sm font-semibold text-gray-700 dark:text-gray-200">{{ timeslot.start_time.substring(0, 5) }}-{{ timeslot.end_time.substring(0, 5) }}</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <template v-if="routineData && routineData.length">
-                            <tr v-for="(dayData, dayIndex) in routineData" :key="dayIndex">
+                        <template v-if="routineData?.days?.length">
+                            <tr v-for="(dayData, dayIndex) in routineData.days" :key="dayIndex">
                                 <template  v-if="dayData.status !== 'Weekend'">
                                     <td class="py-2 px-4 border border-gray-300 font-medium">{{ dayData.day }}</td>
                                     <template v-for="(slot, ) in dayData.slots" :key="slot.timeslot_id">
@@ -32,17 +33,18 @@
                                             v-if="slot.type !== 'hidden'"
                                             :colspan="slot.colspan || 1"
                                             :class="{
-                                                'bg-yellow-100 text-center font-medium': slot.type === 'break',
-                                                'bg-blue-100 text-center font-medium': slot.type === 'lunch',
-                                                'relative group': slot.type === 'class' || slot.type === 'empty',
+                                                'bg-yellow-100 text-center font-medium dark:bg-yellow-600': slot.type === 'break',
+                                                'bg-blue-100 text-center font-medium dark:bg-blue-600': slot.type === 'lunch',
+                                                'relative group': slot.type === 'Available' || slot.type === 'empty',
                                                 'py-2 px-4 border border-gray-300': true
                                             }"
-                                            @click="(slot.type === 'class' || slot.type === 'empty') && openEditModal(dayIndex, slot.timeslot_id)"
                                         >
-                                            <div v-if="slot.type === 'class'">
-                                                {{ slot.course }} <br/>
-                                                {{ slot.teacher }} <br/>
-                                                {{ slot.room }}
+                                            <div v-if="slot.type === 'Available'">
+                                                {{ slot.course?.course_code || slot.course }}<br/>
+                                                {{ slot.teacher?.teacher_code || slot.teacher }} <br/>
+                                                <template v-if="slot.room">
+                                                    Room - {{ slot.room?.room_number || slot.room }}
+                                                </template>
                                                 <span v-if="slot.note"><br>{{ slot.note }}</span>
                                             </div>
                                             <div v-else-if="slot.type === 'break' || slot.type === 'lunch'">
@@ -51,7 +53,9 @@
                                             <div v-else-if="slot.type === 'empty'">
                                                 <!-- Empty slot content -->
                                             </div>
-                                            <i class="pi pi-pencil absolute top-1 right-1 text-gray-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200" v-if="slot.type === 'class' || slot.type === 'empty'"></i>
+                                            <template v-if="slot.edit">
+                                                <i @click="(slot.type === 'Available' || slot.type === 'empty') && openEditModal(dayData.id, slot.id)" class="pi pi-pencil absolute top-1 right-1 text-gray-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200" v-if="slot.type === 'Available' || slot.type === 'empty'"></i>
+                                            </template>
                                         </td>
                                     </template>
                                 </template>
@@ -63,12 +67,12 @@
 
             <div class="flex flex-wrap -mx-4 mt-6">
                 <div class="w-full md:w-1/2 px-4 mb-6 md:mb-0">
-                    <div class="bg-white shadow-md rounded-lg">
-                        <div class="bg-gray-200 px-4 py-3 rounded-t-lg">
-                            <h5 class="text-lg font-semibold text-gray-800">Faculty Members</h5>
+                    <div class="bg-white dark:bg-gray-700 shadow-md rounded-lg">
+                        <div class="bg-gray-200 dark:bg-gray-600 px-4 py-3 rounded-t-lg">
+                            <h5 class="text-lg font-semibold text-gray-800 dark:text-gray-200">Faculty Members</h5>
                         </div>
                         <div class="p-4">
-                            <ul class="list-disc pl-5 text-gray-700">
+                            <ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">
                                 <li>MAH - Md. Ariful Haque, Assistant Professor, IPE, RUET</li>
                                 <li>NH - Md Nazmul Hossain, Lecturer, CSE, AMUST</li>
                                 <li>SI - Sakib Imtiaz, Lecturer, CSE, AMUST</li>
@@ -79,12 +83,12 @@
                     </div>
                 </div>
                 <div class="w-full md:w-1/2 px-4">
-                    <div class="bg-white shadow-md rounded-lg">
-                        <div class="bg-gray-200 px-4 py-3 rounded-t-lg">
-                            <h5 class="text-lg font-semibold text-gray-800">Course List</h5>
+                    <div class="bg-white dark:bg-gray-700 shadow-md rounded-lg">
+                        <div class="bg-gray-200 dark:bg-gray-600 px-4 py-3 rounded-t-lg">
+                            <h5 class="text-lg font-semibold text-gray-800 dark:text-gray-200">Course List</h5>
                         </div>
                         <div class="p-4">
-                            <ul class="list-disc pl-5 text-gray-700">
+                            <ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">
                                 <li>CSE 3100 - Web Based Application Lab/Project</li>
                                 <li>CSE 3101 - Database Systems</li>
                                 <li>CSE 3102 - Database Systems Sessional</li>
@@ -103,9 +107,8 @@
         </div>
     </div>
 
-    <Dialog v-model:visible="isEditModalVisible" modal header="Edit Slot" :style="{ width: '350px' }">
+    <Dialog v-model:visible="isEditModalVisible" modal header="Edit Room" :style="{ width: '350px' }" @hide="closeEditModal">
         <div class="p-fluid">
-            
             <div class="field mb-4">
                 <label for="room" class="font-bold block mb-2">Room</label>
                 <Select id="room" v-model="editedSlot.room" :options="classrooms" optionLabel="name" optionValue="code" placeholder="Select a Room" class="w-full" @change="roomError = ''" />
@@ -121,10 +124,14 @@
 
 <script setup>
     import { ref, onMounted } from 'vue';
+    import { useRoute } from 'vue-router';
+    import { useRoutineStore } from '../stores/routine';
     import Dialog from 'primevue/dialog';
     import Select from 'primevue/select';
     import Button from 'primevue/button';
     import Message from 'primevue/message';
+    import Toast from 'primevue/toast';
+    import { useToast } from 'primevue/usetoast';
     import apiClient from '../axios';
     import daysData from '../assets/days.json';
     import timeslotsData from '../assets/timeslots.json';
@@ -134,41 +141,83 @@
     const currentDayIndex = ref(null);
     const currentTimeslotId = ref(null);
 
-    const roomError = ref('');
+    const routineStore = useRoutineStore();
+    const route = useRoute();
+    const toast = useToast();
+    const routineSlug = route.params.slug;
 
+    const roomError = ref('');
+    const routineData = ref([]);
     const days = ref(daysData || []);
     const timeslots = ref(timeslotsData || []);
 
-    const routineData = ref([]);
+    const slotColspan = (daySlots) => {
+        if (!daySlots || !Array.isArray(daySlots)) return;
+        let i = 0;
+        while (i < daySlots.length) {
+            const colspan = daySlots[i].colspan || 1;
+            if (colspan > 1) {
+                for (let j = 1; j < colspan; j++) {
+                    if(daySlots[i + j].type === 'break' || daySlots[i + j].type === 'lunch'){
+                        daySlots[i].colspan = j;
+                        const tempColspan = colspan - j;
+                        j = j + 1;
+                        daySlots[i + j] = { ...daySlots[i], colspan: tempColspan, type: 'Available',  slotIndex: daySlots[i + j + 1]?.slotIndex || null, id: daySlots[i + j + 1]?.id || null, start_time: daySlots[i + j + 1]?.start_time || null, end_time: daySlots[i + j + 1]?.end_time || null, edit: false };
+                        if(daySlots[i + j + 1]){
+                            daySlots[i + j + 1] = { ...daySlots[i + j + 1], type: 'hidden'};
+                        }
+                        continue;
+                    }
+                    if (i + j < daySlots.length) {
+                        if(daySlots[i + j].type){
+                            daySlots[i + j].type = 'hidden';
+                        }
+                    }
+                }
+            }
+            i += colspan;
+        }
+    }
 
-    // Function to initialize routineData based on days and timeslots
     const initializeRoutineData = () => {
-        const initialRoutine = days.value.map(day => {
-            if (!day) return null; // Defensive check
-            const daySlots = timeslots.value.map(timeslot => ({
-                slotIndex: timeslot.slot_name, // Using slot_name as slotIndex for now
-                type: timeslot.status === 'Break' ? (timeslot.slot_name.includes('Lunch') ? 'lunch' : 'break') : 'empty',
-                content: timeslot.status === 'Break' ? timeslot.slot_name : '',
-                course: null,
-                teacher: null,
-                room: null,
-                colspan: 1, // Default colspan
-                timeslot_id: timeslot.timeslot_id,
-                start_time: timeslot.start_time,
-                end_time: timeslot.end_time,
-            }));
+        const routineHead = ref({
+            department: routineStore.routineData?.department || null,
+            year: routineStore.routineData?.year || null,
+            batch: routineStore.routineData?.batch || null,
+            semester: routineStore.routineData?.semester || null,
+        })
+        const routine = routineStore.routineData;
+        const initialRoutineD = days.value.map((day, dayIndex) => {
+            if (!day) return null;
+            const daySlots = timeslots.value.map((timeslot, timeslotIndex) => {
+                const course = routine.routine_data?.find(r => parseInt(r.time_slot) === parseInt(timeslot.id) && parseInt(r.day_of_week) === parseInt(day.id))?.course || null;
+                return {
+                    slotIndex: timeslot.slot_name,
+                    type: timeslot.status === 'Break' ? (timeslot.slot_name.includes('Lunch') ? 'lunch' : 'break') : timeslot.status,
+                    content: timeslot.status === 'Break' ? timeslot.slot_name : '',
+                    course: course || null,
+                    teacher: routine.routine_data?.find(r => parseInt(r.time_slot) === parseInt(timeslot.id) && parseInt(r.day_of_week) === parseInt(day.id))?.teacher || null,
+                    room: routine.routine_data?.find(r => parseInt(r.time_slot) === parseInt(timeslot.id) && parseInt(r.day_of_week) === parseInt(day.id))?.room || null,
+                    colspan: parseInt(course?.credit_hours || 1),
+                    edit: course !== null,
+                    id: timeslot.id,
+                    start_time: timeslot.start_time,
+                    end_time: timeslot.end_time,
+                }
+            });
+            slotColspan(daySlots);
             return {
                 day: day.name,
-                status: day.status, // Add status here
-                id: day.id, // Add status here
+                status: day.status,
+                id: day.id,
                 slots: daySlots
             };
-        }).filter(day => day !== null); // Filter out null entries
-        routineData.value = initialRoutine;
+        }).filter(day => day !== null);
+        routineData.value = {
+            ...routineHead.value,
+            days: initialRoutineD
+        };
     };
-
-    // Call initializeRoutineData on component setup
-    initializeRoutineData();
 
     const classrooms = ref([
         { name: 'Room - 201', code: '201' },
@@ -179,15 +228,31 @@
         { name: 'Room - 402', code: '402' },
     ]);
 
-    
+    const fetchClassrooms = async () => {
+        try {
+            const response = await apiClient.get('/classrooms/');
+            classrooms.value = response.data.map(room => ({
+                name: "Room - " + room.room_number,
+                code: room.classroom_id,
+                room_number: room.room_number
+            }));
+        } catch (error) {
+            console.error('Error fetching classrooms:', error);
+        }
+    };
 
-    const openEditModal = (dayIdx, timeslotId) => {
-        currentDayIndex.value = dayIdx;
+    const openEditModal = async (dayId, timeslotId) => {
+        currentDayIndex.value = dayId;
         currentTimeslotId.value = timeslotId;
-        const dayData = routineData.value[dayIdx];
-        const slotToEdit = dayData.slots.find(slot => slot.timeslot_id === timeslotId);
+        const dayData = routineData.value.days.find(day => day.id === dayId);
+        if (!dayData) {
+            console.error('Error: dayData not found.');
+            return;
+        }
+        const slotToEdit = dayData.slots.find(slot => slot.id === timeslotId);
+        await fetchClassrooms();
         editedSlot.value = {
-            room: slotToEdit.room || null,
+            room: slotToEdit.room?.classroom_id || slotToEdit.room || null,
         };
         isEditModalVisible.value = true;
     };
@@ -205,56 +270,60 @@
             return;
         }
 
-        // Ensure currentDayIndex.value and currentTimeslotId.value are valid before proceeding
         if (currentDayIndex.value === null || currentTimeslotId.value === null) {
             console.error('Error: currentDayIndex or currentTimeslotId is null.');
-            // Optionally, display a global error message to the user
             return;
         }
 
-        const dayData = routineData.value[currentDayIndex.value];
-        const slot = dayData.slots.find(s => s.timeslot_id === currentTimeslotId.value);
+        const dayData = routineData.value.days.find(day => day.id === currentDayIndex.value);
+        const slot = dayData.slots.find(s => s.id === currentTimeslotId.value);
 
         if (!dayData || !slot) {
             console.error('Error: dayData or slot not found.');
-            // Optionally, display a global error message to the user
             return;
         }
 
         try {
-            const response = await apiClient.post('/routine-data/', {
+            const response = await apiClient.put('/routine-data/update_room/', {
                 day_of_week: dayData.id,
-                timeslot: slot.timeslot_id,
+                time_slot: slot.id,
                 room: editedSlot.value.room,
+                routine: routineStore.routineData.slug,
             });
 
-            slot.room = editedSlot.value.room;
-            // If the slot was empty, change its type to 'class'
-            if (slot.type === 'empty' && slot.room) {
-                slot.type = 'class';
+            const selectedRoom = classrooms.value.find(r => r.code === editedSlot.value.room);
+            slot.room = selectedRoom ? { room_number: selectedRoom.room_number, name: selectedRoom.name } : editedSlot.value.room;
+            
+            // Get next available slot using index of day and slots
+            const currentSlotIndex = dayData.slots.findIndex(s => s.id === slot.id);
+            const nextSlot = dayData.slots.find((s, index) => index > currentSlotIndex && s.type === 'Available');
+            if (nextSlot) {
+                nextSlot.room = selectedRoom ? { room_number: selectedRoom.room_number, name: selectedRoom.name } : editedSlot.value.room;
             }
             isEditModalVisible.value = false;
             editedSlot.value = null;
             currentDayIndex.value = null;
             currentTimeslotId.value = null;
             clearErrors();
+            toast.add({ severity: 'success', summary: 'Success', detail: 'Room updated successfully.', life: 3000 });
         } catch (error) {
             if (error.response && error.response.data) {
                 const backendErrors = error.response.data;
-                for (const field in backendErrors) {
-                    if (Object.hasOwnProperty.call(backendErrors, field)) {
-                        const messages = Array.isArray(backendErrors[field]) ? backendErrors[field].join(', ') : backendErrors[field];
-                        if (field === 'room') {
-                            roomError.value = messages;
-                        } else if (field === 'timeslot') {
-                            console.error(`Backend error for timeslot: ${messages}`);
+                if (backendErrors.error) {
+                    roomError.value = backendErrors.error;
+                } else {
+                    for (const field in backendErrors) {
+                        if (Object.hasOwnProperty.call(backendErrors, field)) {
+                            const messages = Array.isArray(backendErrors[field]) ? backendErrors[field].join(', ') : backendErrors[field];
+                            if (field === 'room') {
+                                roomError.value = messages;
+                            }
                         }
                     }
                 }
             } else {
-                // Handle generic error or display a global message
                 console.error('An unexpected error occurred:', error);
-                // Optionally, set a general error message if you have a global message component
+                toast.add({ severity: 'error', summary: 'Error', detail: 'An unexpected error occurred while updating the room.', life: 3000 });
             }
         }
     };
@@ -270,5 +339,23 @@
         currentTimeslotId.value = null;
         clearErrors();
     };
+
+    const fetchRoutine = async () => {
+        try {
+            const routineResponse = await apiClient.get(`/routines/${routineSlug}`);
+            routineStore.setRoutineData(routineResponse.data);
+            initializeRoutineData();
+        } catch (error) {
+            console.error('Error fetching data:', error);
+        }
+    }
+    
+    onMounted(async () => {
+        if (!routineStore.routineData || (Array.isArray(routineStore.routineData) && routineStore.routineData.length === 0)) {
+            fetchRoutine();
+        } else {
+            initializeRoutineData();
+        }
+    });
 
 </script>

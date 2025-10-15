@@ -23,7 +23,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template v-if="routineData && routineData.days.length">
+                        <template v-if="routineData?.days?.length">
                             <tr v-for="(dayData, dayIndex) in routineData.days" :key="dayIndex">
                                 <template  v-if="dayData.status !== 'Weekend'">
                                     <td class="py-2 px-4 border border-gray-300 font-medium">{{ dayData.day }}</td>
@@ -37,12 +37,13 @@
                                                 'relative group': slot.type === 'Available' || slot.type === 'empty',
                                                 'py-2 px-4 border border-gray-300': true
                                             }"
-                                            @click="(slot.type === 'Available' || slot.type === 'empty') && openEditModal(dayData.id, slot.id)"
                                         >
                                             <div v-if="slot.type === 'Available'">
                                                 {{ slot.course?.course_code || slot.course }}<br/>
                                                 {{ slot.teacher?.teacher_code || slot.teacher }} <br/>
-                                                {{ slot.room?.room_number || slot.room }}
+                                                <template v-if="slot.room">
+                                                    Room - {{ slot.room?.room_number || slot.room }}
+                                                </template>
                                                 <span v-if="slot.note"><br>{{ slot.note }}</span>
                                             </div>
                                             <div v-else-if="slot.type === 'break' || slot.type === 'lunch'">
@@ -51,8 +52,8 @@
                                             <div v-else-if="slot.type === 'empty'">
                                                 <!-- Empty slot content -->
                                             </div>
-                                            <i class="pi pi-pencil absolute top-1 right-1 text-gray-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200" v-if="slot.type === 'Available' || slot.type === 'empty'"></i>
-                                            <i class="pi pi-trash absolute top-1 right-6 text-red-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10" v-if="slot.course || slot.teacher || slot.room" @click.stop="clearSlot(dayData.id, slot.id)"></i>
+                                            <i @click="(slot.type === 'Available' || slot.type === 'empty') && openEditModal(dayData.id, slot.id)" class="pi pi-pencil absolute top-1 right-1 text-gray-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200" v-if="(slot.type === 'Available' || slot.type === 'empty') && slot.edit"></i>
+                                            <i class="pi pi-trash absolute top-1 right-6 text-red-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10" v-if="(slot.course || slot.teacher || slot.room) && slot.edit" @click.stop="clearSlot(dayData.id, slot.id)"></i>
                                         </td>
                                     </template>
                                 </template>
@@ -104,7 +105,7 @@
         </div>
     </div>
 
-    <Dialog v-model:visible="isEditModalVisible" modal header="Edit Slot" :style="{ width: '350px' }">
+    <Dialog v-model:visible="isEditModalVisible" modal header="Edit Slot" :style="{ width: '350px' }" @hide="closeEditModal">
         <div class="p-fluid">
             <div class="field mb-4">
                 <label for="course" class="font-bold block mb-2">Course</label>
@@ -200,6 +201,7 @@
                     course: null,
                     teacher: null,
                     room: null,
+                    edit: true,
                     colspan: 1, // Default colspan
                     id: timeslot.id, // Assign timeslot index as id
                     start_time: timeslot.start_time,
@@ -234,6 +236,7 @@
                     type: timeslot.status === 'Break' ? (timeslot.slot_name.includes('Lunch') ? 'lunch' : 'break') : timeslot.status,
                     content: timeslot.status === 'Break' ? timeslot.slot_name : '',
                     course: course || null,
+                    edit: true,
                     teacher: routine.routine_data?.find(r => parseInt(r.time_slot) === parseInt(timeslot.id) && parseInt(r.day_of_week) === parseInt(day.id))?.teacher || null,
                     room: routine.routine_data?.find(r => parseInt(r.time_slot) === parseInt(timeslot.id) && parseInt(r.day_of_week) === parseInt(day.id))?.room || null,
                     colspan: parseInt(course?.credit_hours || 1),
@@ -282,7 +285,7 @@
                     disabled: course.status !== 'Available' && slotToEdit.value.course?.id !== course.id,
                     teachers: course.teachers
                 }));
-                console.log(courses)
+                // console.log(courses)
             } catch (error) {
                 console.error('Error fetching courses:', error);
                 toast.add({ severity: 'error', summary: 'Error', detail: error.response.data.error , life: 3000 });
@@ -339,6 +342,7 @@
         isEditModalVisible.value = true;
     };
     const slotColspan = (daySlots) => {
+        if (!daySlots || !Array.isArray(daySlots)) return;
         let i = 0;
         let tempColspan = 0;
         while (i < daySlots.length) {
@@ -346,21 +350,21 @@
             let remainingColspan = 0;
             if (colspan > 1) {
                 for (let j = 1; j < colspan; j++) {
-                    console.log('daySlots', i, j, colspan, daySlots[i])
                     if(daySlots[i + j].type === 'break' || daySlots[i + j].type === 'lunch'){
                         daySlots[i].colspan = j;
                         remainingColspan = j - colspan;
                         tempColspan = colspan - j;
-                        console.log('remainingColspan', remainingColspan, tempColspan)
-                        daySlots[i + j + 1] = { ...daySlots[i], colspan: tempColspan, type: 'Available',  slotIndex: daySlots[i + j + 1].slotIndex, id: daySlots[i + j + 1].id, start_time: daySlots[i + j + 1].start_time, end_time: daySlots[i + j + 1].end_time };
-                        console.log(daySlots[i + j + 1]) 
                         j = j + 1;
-                        daySlots[i + j + 1] = { ...daySlots[i + j + 1], type: 'hidden'};
+                        daySlots[i + j] = { ...daySlots[i], colspan: tempColspan, type: 'Available',  slotIndex: daySlots[i + j + 1]?.slotIndex || null, id: daySlots[i + j + 1]?.id || null, start_time: daySlots[i + j + 1]?.start_time || null, end_time: daySlots[i + j + 1]?.end_time || null, edit: false };
+                        if(daySlots[i + j + 1]){
+                            daySlots[i + j + 1] = { ...daySlots[i + j + 1], type: 'hidden'};
+                        }
                         continue;
                     }
-                    console.log(daySlots[i + j ]) 
                     if (i + j < daySlots.length) {
-                        daySlots[i + j].type = 'hidden';
+                        if(daySlots[i + j].type){
+                            daySlots[i + j].type = 'hidden';
+                        }
                     }
                 }
             }
@@ -402,31 +406,31 @@
 
         if (selectedCourse && selectedCourse.credit_hours > 1) {
             const originalColspan = slot.colspan || 1;
-            for (let i = 1; i < selectedCourse.credit_hours; i++) {
+            let availableSlots = 0;
+            for (let i = 1; i <= selectedCourse.credit_hours; i++) {
                 const nextSlotIndex = currentSlotIndex + i;
-                if (nextSlotIndex > dayData.slots.length) {
+                if (nextSlotIndex >= dayData.slots.length) {
                     generalError.value = `Course with ${selectedCourse.credit_hours} credit hours exceeds the available time slots.`;
                     return;
                 }
                 
-                // If we are still within the bounds of the original course, we can ignore the check
-                if (i < originalColspan) {
-                    continue;
-                }
-                
                 const nextSlot = dayData.slots[nextSlotIndex];
-                console.log(nextSlot)
-                if (nextSlot && (nextSlot.type !== 'break' && nextSlot.type !== 'lunch')) {
-                    if(nextSlot.course){
+                if (nextSlot && nextSlot.type !== 'break' && nextSlot.type !== 'lunch') {
+                    if (nextSlot.course && nextSlot.course.id !== slot.course.id ) {
                         generalError.value = `Next time slot is booked. Cannot save course with ${selectedCourse.credit_hours} credit hours.`;
                         return;
                     }
+                    availableSlots++;
                 }
+            }
+            if (availableSlots < selectedCourse.credit_hours - 1) {
+                generalError.value = `Not enough available slots for course with ${selectedCourse.credit_hours} credit hours.`;
+                return;
             }
         }
 
         try {
-            console.log('routine', routineStore.routineData);
+            // console.log('routine', routineStore.routineData);
             const response = await apiClient.post('/routine-data/', {
                 day_of_week: dayData.id,
                 time_slot: slot.id,
@@ -538,7 +542,7 @@
     const fetchRoutine = async () => {
         try {
             const routineResponse = await apiClient.get(`/routines/${routineSlug}`);
-            console.log(routineResponse.data);
+            // console.log(routineResponse.data);
             // singleRoutine.value = routineResponse.data;
             routineStore.setRoutineData(routineResponse.data);
             initializeRoutineData();
