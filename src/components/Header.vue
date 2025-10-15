@@ -65,6 +65,9 @@ const navItems = ref([
   { to: '/', label: 'Home' },
   { to: '/routine', label: 'Routine' },
   { to: '/routinedetails', label: 'Routine Details' },
+  { to: '/teachers', label: 'Teachers' },
+  { to: '/departments', label: 'Departments' },
+  { to: '/classrooms', label: 'Classrooms' },
 ]);
 
 const isDarkMode = inject('isDarkMode');

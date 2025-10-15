@@ -4,8 +4,10 @@ import Home from '../views/Home.vue';
 import Routine from '../views/Routine.vue';
 import RoutineEdit from '../views/RoutineEdit.vue';
 import RoomEdit from '../views/RoomEdit.vue';
-
 import RoutineView from '../views/RoutineView.vue';
+import Teachers from '../views/Teachers.vue';
+import Departments from '../views/Departments.vue';
+import Classrooms from '../views/Classrooms.vue';
 
 const routes = [
   {
@@ -37,6 +39,21 @@ const routes = [
     path: '/routine/:slug/edit-room',
     name: 'RoomEdit',
     component: RoomEdit,
+  },
+  {
+    path: '/teachers',
+    name: 'Teachers',
+    component: Teachers,
+  },
+  {
+    path: '/departments',
+    name: 'Departments',
+    component: Departments,
+  },
+  {
+    path: '/classrooms',
+    name: 'Classrooms',
+    component: Classrooms,
   },
 ];
 

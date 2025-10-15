@@ -355,10 +355,11 @@
                         remainingColspan = j - colspan;
                         tempColspan = colspan - j;
                         j = j + 1;
-                        daySlots[i + j] = { ...daySlots[i], colspan: tempColspan, type: 'Available',  slotIndex: daySlots[i + j + 1]?.slotIndex || null, id: daySlots[i + j + 1]?.id || null, start_time: daySlots[i + j + 1]?.start_time || null, end_time: daySlots[i + j + 1]?.end_time || null, edit: false };
-                        if(daySlots[i + j + 1]){
+                        daySlots[i + j] = { ...daySlots[i], colspan: tempColspan, type: 'Available',  slotIndex: daySlots[i + j]?.slotIndex || null, id: daySlots[i + j]?.id || null, start_time: daySlots[i + j]?.start_time || null, end_time: daySlots[i + j]?.end_time || null, edit: false };
+                        if(daySlots[i + j + 1] && tempColspan > 1){
                             daySlots[i + j + 1] = { ...daySlots[i + j + 1], type: 'hidden'};
                         }
+                        console.log(daySlots[i + j])
                         continue;
                     }
                     if (i + j < daySlots.length) {
