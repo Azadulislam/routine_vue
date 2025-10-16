@@ -4,7 +4,7 @@
             <div class="text-center mb-6">
                 <h2 class="text-2xl font-bold text-gray-800 mb-1">Ahsania Mission University of Science & Technology</h2>
                 <h3 class="text-xl font-semibold text-gray-700 mb-2">Department of Computer Science and Engineering</h3>
-                <p class="text-gray-600">Class Routine Fall-2025 (1st Batch, 3rd Year 1st Semester)</p>
+                <p class="text-gray-600">{{ getPageTitle() }}</p>
                 <p class="text-gray-500 text-sm">(Effective from 18-08-2025)</p>
             </div>
 
@@ -144,12 +144,57 @@
 </template>
 
 <script setup>
-    import { ref } from 'vue';
+    import { ref, onMounted } from 'vue';
+    import { useRoute } from 'vue-router';
     import Dialog from 'primevue/dialog';
     import Dropdown from 'primevue/dropdown';
     import Button from 'primevue/button';
+    import apiClient from '../axios';
 
-    const routineData = ref([
+    const route = useRoute();
+    const filterType = ref(null);
+    const filterValue = ref(null);
+
+    const routineData = ref([]);
+    const loading = ref(false);
+    
+    const fetchFilteredRoutines = async () => {
+        if (!filterType.value || !filterValue.value) {
+            routineData.value = dummyRoutineData.value;
+            return;
+        }
+        
+        loading.value = true;
+        try {
+            let url = '/routine-data/filtered/';
+            url += `?${filterType.value}=${filterValue.value}`;
+            
+            const response = await apiClient.get(url);
+            if (response.data && response.data.length > 0) {
+                routineData.value = response.data;
+            } else {
+                routineData.value = [];
+            }
+        } catch (error) {
+            console.error('Error fetching filtered routines:', error);
+            routineData.value = dummyRoutineData.value;
+        } finally {
+            loading.value = false;
+        }
+    };
+
+    const getPageTitle = () => {
+        if (filterType.value === 'teacher') {
+            return `Teacher Routine - ${filterValue.value}`;
+        } else if (filterType.value === 'department') {
+            return `Department Routine - ${filterValue.value}`;
+        } else if (filterType.value === 'classroom') {
+            return `Classroom Routine - ${filterValue.value}`;
+        }
+        return 'Class Routine Fall-2025 (1st Batch, 3rd Year 1st Semester)';
+    };
+    
+    const dummyRoutineData = ref([
     {
         day: 'Monday',
         slots: [
@@ -297,5 +342,21 @@
     currentDayIndex.value = null;
     currentSlotIndex.value = null;
     };
+
+    onMounted(() => {
+        // Check for URL parameters
+        if (route.query.teacher) {
+            filterType.value = 'teacher';
+            filterValue.value = route.query.teacher;
+        } else if (route.query.department) {
+            filterType.value = 'department';
+            filterValue.value = route.query.department;
+        } else if (route.query.classroom) {
+            filterType.value = 'classroom';
+            filterValue.value = route.query.classroom;
+        }
+        
+        fetchFilteredRoutines();
+    });
 </script>
 
