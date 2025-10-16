@@ -163,7 +163,7 @@
                         const tempColspan = colspan - j;
                         j = j + 1;
                         daySlots[i + j] = { ...daySlots[i], colspan: tempColspan, type: 'Available',  slotIndex: daySlots[i + j + 1]?.slotIndex || null, id: daySlots[i + j + 1]?.id || null, start_time: daySlots[i + j + 1]?.start_time || null, end_time: daySlots[i + j + 1]?.end_time || null, edit: false };
-                        if(daySlots[i + j + 1]){
+                        if(daySlots[i + j + 1] && tempColspan > 1){
                             daySlots[i + j + 1] = { ...daySlots[i + j + 1], type: 'hidden'};
                         }
                         continue;
