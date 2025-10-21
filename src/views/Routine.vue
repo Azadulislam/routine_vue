@@ -18,6 +18,26 @@
             <Button icon="pi pi-eye" class="p-button-rounded p-button-text" @click="viewRoutine(slotProps.data.slug)" />
             <Button icon="pi pi-pencil" class="p-button-rounded p-button-text p-button-warning" @click="editRoutine(slotProps.data.slug)" />
             <Button icon="pi pi-building" class="p-button-rounded p-button-text p-button-info" @click="editRoom(slotProps.data.slug)" />
+            <Button 
+              :label="getStatusLabel(slotProps.data.status)" 
+              class="p-button-sm" 
+              :class="getStatusButtonClass(slotProps.data.status)"
+              aria-haspopup="true" 
+              aria-controls="status_overlay_panel"
+              @click="toggleStatusDropdown($event, slotProps.data)"
+            />
+            <OverlayPanel ref="statusOverlayPanel" id="status_overlay_panel" :showCloseIcon="true">
+              <div class="status-options">
+                <div 
+                  v-for="option in routineStore.statusOptions" 
+                  :key="option.value" 
+                  class="status-option p-2 cursor-pointer hover:bg-gray-100"
+                  @click="selectStatus(slotProps.data.slug, option.value)"
+                >
+                  {{ option.label }}
+                </div>
+              </div>
+            </OverlayPanel>
             <Button icon="pi pi-trash" class="p-button-rounded p-button-text p-button-danger" @click="deleteRoutine(slotProps.data.slug)" />
           </template>
         </Column>
@@ -77,6 +97,7 @@ import Select from 'primevue/select';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Message from 'primevue/message'; // Import Message
+import OverlayPanel from 'primevue/overlaypanel';
 import { useRouter } from 'vue-router';
 import { useRoutineStore } from '../stores/routine';
 import departmentsData from '../assets/departments.json';
@@ -93,8 +114,43 @@ let debounceTimeout = null;
 
 const router = useRouter();
 const routineStore = useRoutineStore(); // Initialize the store
+const statusOverlayPanel = ref(null);
+const currentRoutineItem = ref(null);
 
 const displayModal = ref(false);
+
+// Function to get the status label from the status value
+const getStatusLabel = (statusValue) => {
+  console.log('data', routineStore.statusOptions)
+  const option = routineStore.statusOptions?.find(opt => opt.value === statusValue.slug);
+  return option ? option.label : 'Unknown';
+};
+
+// Function to get the button class based on status
+const getStatusButtonClass = (statusValue) => {
+  // You can customize these classes based on your status types
+  const statusMap = {
+    'draft': 'p-button-secondary',
+    'published': 'p-button-success',
+    'archived': 'p-button-warning',
+    'pending': 'p-button-info',
+    'default': 'p-button-primary'
+  };
+  
+  return statusMap[statusValue] || statusMap.default;
+};
+
+// Function to toggle the status dropdown
+const toggleStatusDropdown = (event, routineItem) => {
+  currentRoutineItem.value = routineItem;
+  statusOverlayPanel.value.toggle(event);
+};
+
+// Function to select a status from the dropdown
+const selectStatus = (slug, statusValue) => {
+  updateStatus(slug, statusValue);
+  statusOverlayPanel.value.hide();
+};
 const newRoutine = ref({
   name: '',
   department: null,
@@ -180,10 +236,12 @@ const dummyRoutines = ref([
   },
 ]);
 
+
+
 const fetchRoutines = async () => {
   try {
     loading.value = true;
-    const response = await apiClient.get('/routines/'); // Assuming your API endpoint for routines is /routines
+    const response = await apiClient.get('/routines/');
     if (response.data && response.data.length > 0) {
       var routinesData = [];
       response.data.forEach(element => {
@@ -194,6 +252,7 @@ const fetchRoutines = async () => {
           batch: element.batch.batch_name,
           year: element.year.title,
           semester: element.semester.title,
+          status: element.status || 'draft-routine',
         });
       });
       routines.value = routinesData;
@@ -326,12 +385,23 @@ const editRoom = async (id) => {
   }
 };
 
+const updateStatus = async (slug, newStatus) => {
+  try {
+    await apiClient.patch(`/routines/${slug}/`, { status: newStatus });
+    const routine = routines.value.find(r => r.slug === slug);
+    if (routine) routine.status = newStatus;
+  } catch (error) {
+    console.error('Error updating status:', error);
+  }
+};
+
 const deleteRoutine = (id) => {
   console.log('Deleting routine with ID:', id);
   // Implement delete logic here (e.g., show a confirmation dialog, make API call)
 };
 
 onMounted(() => {
+  routineStore.fetchAllStatus();
   fetchRoutines();
   formatDepartments();
   formatSemesters();

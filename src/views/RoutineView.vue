@@ -54,10 +54,8 @@
                                     :class="{
                                         'bg-yellow-100 text-center font-medium': slot.type === 'break',
                                         'bg-blue-100 text-center font-medium': slot.type === 'lunch',
-                                        'relative group': slot.type === 'class' || slot.type === 'empty',
                                         'py-2 px-4 border border-gray-300': true
                                     }"
-                                    @click="(slot.type === 'class' || slot.type === 'empty') && openEditModal(dayIndex, slotIndex)"
                                 >
                                     <div v-if="slot.type === 'class'">
                                         {{ slot.course }} <br/>
@@ -71,7 +69,6 @@
                                     <div v-else-if="slot.type === 'empty'">
                                         <!-- Empty slot content -->
                                     </div>
-                                    <i class="pi pi-pencil absolute top-1 right-1 text-gray-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200" v-if="slot.type === 'class' || slot.type === 'empty'"></i>
                                 </td>
                             </template>
                         </tr>
@@ -121,34 +118,13 @@
         </div>
     </div>
 
-    <Dialog v-model:visible="isEditModalVisible" modal header="Edit Slot" :style="{ width: '350px' }">
-        <div class="p-fluid">
-            <div class="field mb-4">
-                <label for="course" class="font-bold block mb-2">Course</label>
-                <Dropdown id="course" v-model="editedSlot.course" :options="courses" optionLabel="name" optionValue="code" placeholder="Select a Course" class="w-full" />
-            </div>
-            <div class="field mb-4">
-                <label for="teacher" class="font-bold block mb-2">Teacher</label>
-                <Dropdown id="teacher" v-model="editedSlot.teacher" :options="teachers" optionLabel="name" optionValue="code" placeholder="Select a Teacher" class="w-full" />
-            </div>
-            <div class="field mb-4">
-                <label for="room" class="font-bold block mb-2">Room</label>
-                <Dropdown id="room" v-model="editedSlot.room" :options="classrooms" optionLabel="name" optionValue="code" placeholder="Select a Room" class="w-full" />
-            </div>
-        </div>
-        <template #footer>
-            <Button label="Cancel" icon="pi pi-times" class="p-button-text" @click="closeEditModal" />
-            <Button label="Save" icon="pi pi-check" @click="saveEditedSlot" />
-        </template>
-    </Dialog>
+
 </template>
 
 <script setup>
     import { ref, onMounted } from 'vue';
     import { useRoute } from 'vue-router';
-    import Dialog from 'primevue/dialog';
-    import Dropdown from 'primevue/dropdown';
-    import Button from 'primevue/button';
+
     import apiClient from '../axios';
 
     const route = useRoute();
@@ -158,6 +134,54 @@
     const routineData = ref([]);
     const loading = ref(false);
     
+    const transformApiData = (apiData) => {
+        const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+        const timeSlots = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        
+        return days.map(day => {
+            const dayData = { day, slots: [] };
+            
+            timeSlots.forEach(slotIndex => {
+                const entry = apiData.find(item => 
+                    item.day_of_week.name === day && item.time_slot.slot_number === slotIndex
+                );
+                
+                if (entry) {
+                    dayData.slots.push({
+                        slotIndex,
+                        type: 'class',
+                        course: entry.course.course_code,
+                        teacher: entry.teacher.teacher_code,
+                        room: entry.room?.name || ''
+                    });
+                } else {
+                    // Handle breaks and lunch
+                    if (slotIndex === 4 || slotIndex === 11) {
+                        dayData.slots.push({
+                            slotIndex,
+                            type: 'break',
+                            content: 'Break'
+                        });
+                    } else if (slotIndex === 7) {
+                        dayData.slots.push({
+                            slotIndex,
+                            type: 'lunch',
+                            content: 'LUNCH BREAK'
+                        });
+                    } else {
+                        dayData.slots.push({
+                            slotIndex,
+                            type: 'empty',
+                            content: ''
+                        });
+                    }
+                }
+            });
+            
+            return dayData;
+        });
+    };
+
     const fetchFilteredRoutines = async () => {
         if (!filterType.value || !filterValue.value) {
             routineData.value = dummyRoutineData.value;
@@ -171,9 +195,9 @@
             
             const response = await apiClient.get(url);
             if (response.data && response.data.length > 0) {
-                routineData.value = response.data;
+                routineData.value = transformApiData(response.data);
             } else {
-                routineData.value = [];
+                routineData.value = transformApiData([]);
             }
         } catch (error) {
             console.error('Error fetching filtered routines:', error);
@@ -272,76 +296,7 @@
     },
     ]);
 
-    const isEditModalVisible = ref(false);
-    const editedSlot = ref(null);
-    const currentDayIndex = ref(null);
-    const currentSlotIndex = ref(null);
 
-    const teachers = ref([
-    { name: 'Md. Ariful Haque', code: 'MAH' },
-    { name: 'Md Nazmul Hossain', code: 'NH' },
-    { name: 'Sakib Imtiaz', code: 'SI' },
-    { name: 'Md. Touhidul Islam', code: 'MTI' },
-    { name: 'Saniul Islam Anik', code: 'SIA' },
-    ]);
-
-    const classrooms = ref([
-    { name: 'Room - 201', code: '201' },
-    { name: 'Room - 202', code: '202' },
-    { name: 'Room - 204', code: '204' },
-    { name: 'Room - 301', code: '301' },
-    { name: 'Room - 305', code: '305' },
-    { name: 'Room - 402', code: '402' },
-    ]);
-
-    const courses = ref([
-    { name: 'Web Based Application Lab/Project', code: 'CSE 3100' },
-    { name: 'Database Systems', code: 'CSE 3101' },
-    { name: 'Database Systems Sessional', code: 'CSE 3102' },
-    { name: 'Data Communication', code: 'CSE 3103' },
-    { name: 'Data Communication Sessional', code: 'CSE 3104' },
-    { name: 'Microprocessors and Assembly Language', code: 'CSE 3105' },
-    { name: 'Microprocessors and Assembly Language Sessional', code: 'CSE 3106' },
-    { name: 'Technical Writing and Presentation Sessional', code: 'CSE 3108' },
-    { name: 'Mathematics-V', code: 'Math 3101' },
-    { name: 'Industrial Law and Safety Management', code: 'Hum 3101' },
-    ]);
-
-    const openEditModal = (dayIdx, slotIdx) => {
-    currentDayIndex.value = dayIdx;
-    currentSlotIndex.value = slotIdx;
-    const slotToEdit = routineData.value[dayIdx].slots[slotIdx];
-    editedSlot.value = {
-        course: slotToEdit.course || null,
-        teacher: slotToEdit.teacher || null,
-        room: slotToEdit.room || null,
-    };
-    isEditModalVisible.value = true;
-    };
-
-    const saveEditedSlot = () => {
-    if (currentDayIndex.value !== null && currentSlotIndex.value !== null) {
-        const slot = routineData.value[currentDayIndex.value].slots[currentSlotIndex.value];
-        slot.course = editedSlot.value.course;
-        slot.teacher = editedSlot.value.teacher;
-        slot.room = editedSlot.value.room;
-        // If the slot was empty, change its type to 'class'
-        if (slot.type === 'empty' && (slot.course || slot.teacher || slot.room)) {
-        slot.type = 'class';
-        }
-    }
-    isEditModalVisible.value = false;
-    editedSlot.value = null;
-    currentDayIndex.value = null;
-    currentSlotIndex.value = null;
-    };
-
-    const closeEditModal = () => {
-    isEditModalVisible.value = false;
-    editedSlot.value = null;
-    currentDayIndex.value = null;
-    currentSlotIndex.value = null;
-    };
 
     onMounted(() => {
         // Check for URL parameters

@@ -285,7 +285,7 @@
                     disabled: course.status !== 'Available' && slotToEdit.value.course?.id !== course.id,
                     teachers: course.teachers
                 }));
-                // console.log(courses)
+                console.log(courses)
             } catch (error) {
                 console.error('Error fetching courses:', error);
                 toast.add({ severity: 'error', summary: 'Error', detail: error.response.data.error , life: 3000 });
@@ -312,7 +312,7 @@
                     slug: t.code,
                     teacher_code: t.code,
                     status: t.status,
-                    disabled: t.status.slug !== 'active-teacher'
+                    disabled: t.status?.slug !== 'active-teacher'
                 }));
 
                 if (teachers.value.length === 1) {
@@ -437,7 +437,7 @@
                 time_slot: slot.id,
                 course: editedSlot.value.course,
                 teacher: editedSlot.value.teacher,
-                routine: routineStore.routineData.slug,
+                routine: routineStore.routineData?.slug,
             });
             const selectedCourse = courses.value.find(c => c.code === editedSlot.value.course);
             const selectedTeacher = teachers.value.find(t => t.code === editedSlot.value.teacher);
@@ -497,7 +497,7 @@
                 data: {
                     day_of_week: dayId,
                     time_slot: timeslotId,
-                    routine: routineStore.routineData.slug,
+                    routine: routineStore.routineData?.slug,
                 }
             });
 
