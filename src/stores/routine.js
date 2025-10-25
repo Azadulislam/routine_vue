@@ -24,7 +24,8 @@ export const useRoutineStore = defineStore('routine', () => {
   const statusOptions = computed(() => 
     allStatus.value.map(status => ({
       label: status.title,
-      value: status.slug
+      value: status.slug,
+      ...status
     }))
   );
 

@@ -1,9 +1,10 @@
 <template>
   <div class="routine-page p-8">
-    <h1 class="text-3xl font-bold mb-4 text-red-900 dark:text-blue-800">Routine Page</h1>
-
-    <div class="mt-4">
-      <Button label="Create New Routine" icon="pi pi-plus" @click="openNewRoutineModal" class="p-button-primary" />
+    <div class="flex justify-between items-center">
+      <h1 class="text-3xl font-bold mb-4 text-gray-900 dark:text-blue-800">Routine Page</h1>
+      <div class="mt-4">
+        <Button label="Create New Routine" icon="pi pi-plus" @click="openNewRoutineModal" class="p-button-primary" />
+      </div>
     </div>
 
     <div class="card mt-4">
@@ -13,39 +14,53 @@
         <Column field="batch" header="Batch"></Column>
         <Column field="year" header="Year"></Column>
         <Column field="semester" header="Semester"></Column>
+        <Column field="status" header="Status">
+          <template #body="slotProps">
+            <div class="relative inline-block">
+              <span 
+                :class="[getStatusChipClass(slotProps.data.status), 'cursor-pointer']"
+                @click="toggleStatusDropdown($event, slotProps.data)"
+                aria-haspopup="true" 
+                aria-controls="status_overlay_panel"
+              >
+                {{ getStatusLabel(slotProps.data.status) }}
+                <i class="pi pi-chevron-down ml-2 text-xs"></i>
+              </span>
+              <OverlayPanel ref="statusOverlayPanel" id="status_overlay_panel" :showCloseIcon="true">
+                <div class="status-options">
+                  <div 
+                    v-for="option in routineStore.statusOptions" 
+                    :key="option.value" 
+                    class="status-option p-1.5 cursor-pointer"
+                    @click="selectStatus(option.value)"
+                  >
+                    <span :class="getStatusChipClass(option.value)" class="w-full inline-block text-center">
+                      {{ option.label }}
+                    </span>
+                  </div>
+                </div>
+              </OverlayPanel>
+            </div>
+          </template>
+        </Column>
         <Column header="Actions">
           <template #body="slotProps">
             <Button icon="pi pi-eye" class="p-button-rounded p-button-text" @click="viewRoutine(slotProps.data.slug)" />
             <Button icon="pi pi-pencil" class="p-button-rounded p-button-text p-button-warning" @click="editRoutine(slotProps.data.slug)" />
             <Button icon="pi pi-building" class="p-button-rounded p-button-text p-button-info" @click="editRoom(slotProps.data.slug)" />
-            <Button 
-              :label="getStatusLabel(slotProps.data.status)" 
-              class="p-button-sm" 
-              :class="getStatusButtonClass(slotProps.data.status)"
-              aria-haspopup="true" 
-              aria-controls="status_overlay_panel"
-              @click="toggleStatusDropdown($event, slotProps.data)"
-            />
-            <OverlayPanel ref="statusOverlayPanel" id="status_overlay_panel" :showCloseIcon="true">
-              <div class="status-options">
-                <div 
-                  v-for="option in routineStore.statusOptions" 
-                  :key="option.value" 
-                  class="status-option p-2 cursor-pointer hover:bg-gray-100"
-                  @click="selectStatus(slotProps.data.slug, option.value)"
-                >
-                  {{ option.label }}
-                </div>
-              </div>
-            </OverlayPanel>
             <Button icon="pi pi-trash" class="p-button-rounded p-button-text p-button-danger" @click="deleteRoutine(slotProps.data.slug)" />
           </template>
         </Column>
       </DataTable>
     </div>
 
-    <Drawer v-model:visible="displayModal" header="Create New Routine" :modal="true" :style="{ width: '50vw' }" :breakpoints="{ '960px': '75vw', '641px': '100vw' }">
+    <Drawer v-model:visible="displayModal" header="Create New Routine" :modal="true" :style="{ width: '40vw' }" class="!w-full md:!w-80 lg:!w-[30rem]">
       <div class="p-fluid">
+        <Message v-if="nonFieldErrors.length > 0" severity="error" :closable="false" class="mb-4">
+          <ul>
+            <li v-for="(error, index) in nonFieldErrors" :key="index">{{ error }}</li>
+          </ul>
+        </Message>
         <div class="field mb-4">
           <label for="routineName" class="font-bold block mb-2">Routine Name</label>
           <InputText id="routineName" v-model="newRoutine.name" type="text" class="w-full" :invalid="(validationErrors.name && validationErrors.name.length > 0) || isNameUnique === false" />
@@ -56,25 +71,25 @@
 
         <div class="field mb-4">
           <label for="department" class="font-bold block mb-2">Department</label>
-          <Select id="department" v-model="newRoutine.department" :options="departments" optionLabel="name" optionValue="code" placeholder="Select a Department" class="w-full" />
+          <Select id="department" v-model="newRoutine.department" :options="departments" optionLabel="name" optionValue="code" placeholder="Select a Department" class="w-full" :invalid="validationErrors.department && validationErrors.department.length > 0" />
           <Message v-if="validationErrors.department && validationErrors.department.length > 0" severity="error" :closable="false" variant="simple">{{ validationErrors.department[0] }}</Message>
         </div>
 
         <div class="field mb-4">
           <label for="batch" class="font-bold block mb-2">Batch</label>
-          <Select id="batch" v-model="newRoutine.batch" :options="batches" optionLabel="name" optionValue="code" placeholder="Select a Batch" class="w-full" />
+          <Select id="batch" v-model="newRoutine.batch" :options="batches" optionLabel="name" optionValue="code" placeholder="Select a Batch" class="w-full" :invalid="validationErrors.batch && validationErrors.batch.length > 0" />
           <Message v-if="validationErrors.batch && validationErrors.batch.length > 0" severity="error" :closable="false" variant="simple">{{ validationErrors.batch[0] }}</Message>
         </div>
 
         <div class="field mb-4">
           <label for="year" class="font-bold block mb-2">Year</label>
-          <Select id="year" v-model="newRoutine.year" :options="years" optionLabel="name" optionValue="code" placeholder="Select a Year" class="w-full" />
+          <Select id="year" v-model="newRoutine.year" :options="years" optionLabel="name" optionValue="code" placeholder="Select a Year" class="w-full" :invalid="validationErrors.year && validationErrors.year.length > 0" />
           <Message v-if="validationErrors.year && validationErrors.year.length > 0" severity="error" :closable="false" variant="simple">{{ validationErrors.year[0] }}</Message>
         </div>
 
         <div class="field mb-4">
           <label for="semester" class="font-bold block mb-2">Semester</label>
-          <Select v-model="newRoutine.semester" :options="semesters" optionLabel="title" optionValue="code" placeholder="Select semester" class="w-full" />
+          <Select v-model="newRoutine.semester" :options="semesters" optionLabel="title" optionValue="code" placeholder="Select semester" class="w-full" :invalid="validationErrors.semester && validationErrors.semester.length > 0" />
           <Message v-if="validationErrors.semester && validationErrors.semester.length > 0" severity="error" :closable="false" variant="simple">{{ validationErrors.semester[0] }}</Message>
         </div>
       </div>
@@ -109,46 +124,52 @@ const routines = ref([]);
 const loading = ref(true);
 const error = ref(null);
 const validationErrors = ref({});
+const nonFieldErrors = ref([]);
 const isNameUnique = ref(null); // null: no check yet, true: unique, false: not unique
 let debounceTimeout = null;
 
 const router = useRouter();
 const routineStore = useRoutineStore(); // Initialize the store
 const statusOverlayPanel = ref(null);
-const currentRoutineItem = ref(null);
+const currentRoutineSlug = ref(null);
 
 const displayModal = ref(false);
 
 // Function to get the status label from the status value
 const getStatusLabel = (statusValue) => {
-  console.log('data', routineStore.statusOptions)
-  const option = routineStore.statusOptions?.find(opt => opt.value === statusValue.slug);
-  return option ? option.label : 'Unknown';
+  const option = routineStore.statusOptions?.find(opt => opt.value === statusValue);
+  return option ? option.label : 'Draft';
 };
 
-// Function to get the button class based on status
-const getStatusButtonClass = (statusValue) => {
-  // You can customize these classes based on your status types
-  const statusMap = {
-    'draft': 'p-button-secondary',
-    'published': 'p-button-success',
-    'archived': 'p-button-warning',
-    'pending': 'p-button-info',
-    'default': 'p-button-primary'
+const getStatusChipClass = (status) => {
+  const baseClasses = 'px-3 py-1 rounded-xl text-sm font-medium inline-flex items-center transition-all duration-200';
+  // Map status values to their respective classes
+  const statusClasses = {
+    'draft': `${baseClasses} bg-yellow-500 text-white hover:bg-yellow-600`,
+    'draft-routine': `${baseClasses} bg-yellow-500 text-white hover:bg-yellow-600`,
+    'published': `${baseClasses} bg-emerald-500 text-white hover:bg-emerald-600`,
+    'published-routine': `${baseClasses} bg-emerald-500 text-white hover:bg-emerald-600`,
+    'archived': `${baseClasses} bg-red-500 text-white hover:bg-red-600`,
+    'archived-routine': `${baseClasses} bg-red-500 text-white hover:bg-red-600`,
+    'pending': `${baseClasses} bg-blue-500 text-white hover:bg-blue-600`,
+    'pending-routine': `${baseClasses} bg-blue-500 text-white hover:bg-blue-600`,
   };
-  
-  return statusMap[statusValue] || statusMap.default;
+
+  // Check if the status exists in the map, if not return draft style as default
+  return statusClasses[status] || statusClasses['draft'];
 };
 
 // Function to toggle the status dropdown
 const toggleStatusDropdown = (event, routineItem) => {
-  currentRoutineItem.value = routineItem;
+  currentRoutineSlug.value = routineItem.slug;
   statusOverlayPanel.value.toggle(event);
 };
 
 // Function to select a status from the dropdown
-const selectStatus = (slug, statusValue) => {
-  updateStatus(slug, statusValue);
+const selectStatus = (statusValue) => {
+  if (currentRoutineSlug.value) {
+    updateStatus(currentRoutineSlug.value, statusValue);
+  }
   statusOverlayPanel.value.hide();
 };
 const newRoutine = ref({
@@ -157,6 +178,7 @@ const newRoutine = ref({
   batch: null,
   year: null,
   semester: null,
+  status: 'draft-routine', // Set default status to draft
 });
 
 watch(() => newRoutine.value.name, (newName) => {
@@ -252,7 +274,7 @@ const fetchRoutines = async () => {
           batch: element.batch.batch_name,
           year: element.year.title,
           semester: element.semester.title,
-          status: element.status || 'draft-routine',
+          status: element.status?.slug || 'draft',
         });
       });
       routines.value = routinesData;
@@ -277,6 +299,7 @@ const openNewRoutineModal = () => {
     batch: null,
     year: null,
     semester: null,
+    status: 'draft-routine', // Always set status to draft for new routines
   };
   validationErrors.value = { name: [] }; // Initialize name as an empty array
 };
@@ -316,6 +339,7 @@ const formatYears = () => {
 const createRoutine = async () => {
   console.log('Creating routine:', newRoutine.value);
   validationErrors.value = {};
+  nonFieldErrors.value = [];
 
   // Perform client-side validation for uniqueness before making the API call
   if (isNameUnique.value === false) {
@@ -327,8 +351,8 @@ const createRoutine = async () => {
   try {
     const response = await apiClient.post('/routines/', data);    
     // Fetch the detailed routine data after creation
-    const detailedRoutineResponse = await apiClient.get(`/routine-data/${response.data.slug}`);
-    routineStore.setRoutineData(detailedRoutineResponse.data);
+    // const detailedRoutineResponse = await apiClient.get(`/routine-data/${response.data.slug}`);
+    // routineStore.setRoutineData(detailedRoutineResponse.data);
     
     const department = departments.value.find(d => d.code === newRoutine.value.department);
     const year = years.value.find(y => y.code === newRoutine.value.year);
@@ -349,11 +373,18 @@ const createRoutine = async () => {
     }
   } catch (err) {
     if (err.response && err.response.status === 400) {
-      // Ensure validationErrors.value.name is an array
-      validationErrors.value = { ...err.response.data };
-      if (!Array.isArray(validationErrors.value.name)) {
-        validationErrors.value.name = validationErrors.value.name ? [validationErrors.value.name] : [];
+      const errors = err.response.data;
+      if (errors.non_field_errors) {
+        nonFieldErrors.value = errors.non_field_errors;
+        delete errors.non_field_errors;
       }
+
+      for (const key in errors) {
+        if (!Array.isArray(errors[key])) {
+          errors[key] = [errors[key]];
+        }
+      }
+      validationErrors.value = errors;
     } else {
       console.error('Failed to create routine:', err);
     }
@@ -389,7 +420,9 @@ const updateStatus = async (slug, newStatus) => {
   try {
     await apiClient.patch(`/routines/${slug}/`, { status: newStatus });
     const routine = routines.value.find(r => r.slug === slug);
-    if (routine) routine.status = newStatus;
+    if (routine) {
+      routine.status = newStatus;
+    }
   } catch (error) {
     console.error('Error updating status:', error);
   }

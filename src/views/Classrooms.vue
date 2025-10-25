@@ -44,7 +44,7 @@ const fetchClassrooms = async () => {
 };
 
 const viewRoutine = (type, id) => {
-    router.push(`/routine?${type}=${id}`);
+    router.push(`/routinedetails?${type}=${slug}`);
 };
 
 onMounted(() => {

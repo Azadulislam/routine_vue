@@ -48,7 +48,7 @@ const fetchDepartments = async () => {
 };
 
 const viewRoutine = (type, slug) => {
-    router.push(`/department-routine/${slug}`);
+    router.push(`/routinedetails?${type}=${slug}`);
 };
 
 onMounted(() => {

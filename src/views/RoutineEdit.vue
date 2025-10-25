@@ -359,7 +359,6 @@
                         if(daySlots[i + j + 1] && tempColspan > 1){
                             daySlots[i + j + 1] = { ...daySlots[i + j + 1], type: 'hidden'};
                         }
-                        console.log(daySlots[i + j])
                         continue;
                     }
                     if (i + j < daySlots.length) {
