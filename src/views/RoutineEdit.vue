@@ -395,6 +395,7 @@
         }
         const dayData = routineData.value.days.find(day => day.id === currentDayIndex.value);
         const slot = dayData.slots.find(s => s.id === currentTimeslotId.value);
+        console.log(slot)
         if (!dayData || !slot) {
             console.error('Error: dayData or slot not found.');
             // Optionally, display a global error message to the user
@@ -416,7 +417,7 @@
                 
                 const nextSlot = dayData.slots[nextSlotIndex];
                 if (nextSlot && nextSlot.type !== 'break' && nextSlot.type !== 'lunch') {
-                    if (nextSlot.course && nextSlot.course.id !== slot.course.id ) {
+                    if (nextSlot.course && nextSlot.course.id !== slot.course?.id ) {
                         generalError.value = `Next time slot is booked. Cannot save course with ${selectedCourse.credit_hours} credit hours.`;
                         return;
                     }
