@@ -164,11 +164,16 @@
             </div>
             <div class="p-4">
               <ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">
-                <li>MAH - Md. Ariful Haque, Assistant Professor, IPE, RUET</li>
-                <li>NH - Md Nazmul Hossain, Lecturer, CSE, AMUST</li>
-                <li>SI - Sakib Imtiaz, Lecturer, CSE, AMUST</li>
-                <li>MTI - Md. Touhidul Islam, Lecturer, CSE, AMUST</li>
-                <li>SIA - Saniul Islam Anik, Lecturer, CSE, AMUST</li>
+                <li v-if="routineTeachers.length === 0">
+                  No faculty members found in this routine.
+                </li>
+                <li
+                  v-for="teacher in routineTeachers"
+                  :key="teacher.code || teacher.teacher_code"
+                >
+                  {{ teacher.teacher_code || teacher.code }} -
+                  {{ teacher.first_name }} {{ teacher.last_name }}
+                </li>
               </ul>
             </div>
           </div>
@@ -184,18 +189,15 @@
             </div>
             <div class="p-4">
               <ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">
-                <li>CSE 3100 - Web Based Application Lab/Project</li>
-                <li>CSE 3101 - Database Systems</li>
-                <li>CSE 3102 - Database Systems Sessional</li>
-                <li>CSE 3103 - Data Communication</li>
-                <li>CSE 3104 - Data Communication Sessional</li>
-                <li>CSE 3105 - Microprocessors and Assembly Language</li>
-                <li>
-                  CSE 3106 - Microprocessors and Assembly Language Sessional
+                <li v-if="routineCourses.length === 0">
+                  No courses found in this routine.
                 </li>
-                <li>CSE 3108 - Technical Writing and Presentation Sessional</li>
-                <li>Math 3101 - Mathematics-V</li>
-                <li>Hum 3101 - Industrial Law and Safety Management</li>
+                <li
+                  v-for="course in routineCourses"
+                  :key="course.code || course.course_code"
+                >
+                  {{ course.course_code || course.code }} - {{ course.name }}
+                </li>
               </ul>
             </div>
           </div>
@@ -376,6 +378,35 @@
           semesterError
         }}</Message>
       </div>
+      <div class="field mb-4">
+        <label for="effective_from" class="font-bold block mb-2"
+          >Effective From</label
+        >
+        <DatePicker
+          id="effective_from"
+          v-model="editedRoutineInfo.effective_from"
+          class="w-full"
+          dateFormat="yy-mm-dd"
+          @change="effectiveFromError = ''"
+        />
+        <Message v-if="effectiveFromError" severity="error" variant="simple">{{
+          effectiveFromError
+        }}</Message>
+      </div>
+      <div class="field mb-4">
+        <label for="routine_year" class="font-bold block mb-2"
+          >Routine Year</label
+        >
+        <InputText
+          id="routine_year"
+          v-model="editedRoutineInfo.routine_year"
+          class="w-full"
+          @change="routineYearError = ''"
+        />
+        <Message v-if="routineYearError" severity="error" variant="simple">{{
+          routineYearError
+        }}</Message>
+      </div>
     </div>
     <template #footer>
       <Button
@@ -398,6 +429,8 @@ import Select from "primevue/select";
 import Button from "primevue/button";
 import Message from "primevue/message";
 import Toast from "primevue/toast";
+import DatePicker from "primevue/datepicker"; // Add this import
+import InputText from "primevue/inputtext";   // Add this import
 import { useToast } from "primevue/usetoast";
 import apiClient from "../axios";
 
@@ -426,8 +459,13 @@ const generalError = ref("");
 const departmentError = ref("");
 const batchError = ref("");
 const yearError = ref("");
-const semesterError = ref("");
+const semesterError = ref(null);
+const effectiveFromError = ref(null);
+const routineYearError = ref(null);
 const routineData = ref([]);
+
+const routineCourses = ref([]);
+const routineTeachers = ref([]);
 
 const departments = ref([]);
 const batches = ref([]);
@@ -568,6 +606,7 @@ const initializeRoutineData = () => {
     ...routineHead.value,
     days: initialRoutineD,
   };
+  extractCoursesAndTeachers();
 };
 
 const fetchStaticData = async () => {
@@ -666,6 +705,15 @@ watch(
   }
 );
 
+watch(
+  () => editedRoutineInfo.value.effective_from,
+  (newDate) => {
+    if (newDate) {
+      editedRoutineInfo.value.routine_year = new Date(newDate).getFullYear();
+    }
+  }
+);
+
 const openEditModal = async (dayId, timeslotId) => {
   currentDayIndex.value = dayId;
   currentTimeslotId.value = timeslotId;
@@ -731,6 +779,26 @@ const slotColspan = (daySlots) => {
 
     i += colspan;
   }
+};
+const extractCoursesAndTeachers = () => {
+  const courses = new Map();
+  const teachers = new Map();
+
+  routineData.value.days?.forEach((day) => {
+    day.slots.forEach((slot) => {
+      const courseCode = slot.course?.course_code || slot.course?.code;
+      if (slot.course && courseCode) {
+        courses.set(courseCode, slot.course);
+      }
+      const teacherCode = slot.teacher?.teacher_code || slot.teacher?.code;
+      if (slot.teacher && teacherCode) {
+        teachers.set(teacherCode, slot.teacher);
+      }
+    });
+  });
+
+  routineCourses.value = Array.from(courses.values());
+  routineTeachers.value = Array.from(teachers.values());
 };
 const saveEditedSlot = async () => {
   courseError.value = "";
@@ -950,6 +1018,7 @@ const fetchFormData = async () => {
 };
 
 const openRoutineInfoModal = async () => {
+  console.log("openRoutineInfoModal called"); // Added for debugging
   await fetchFormData();
   const routine = routineStore.routineData;
   editedRoutineInfo.value = {
@@ -957,12 +1026,17 @@ const openRoutineInfoModal = async () => {
     batch: routine?.batch?.batch_id || null,
     year: routine?.year?.year_id || null,
     semester: routine?.semester?.semester_id || null,
+    effective_from: routine?.effective_from ? new Date(routine.effective_from) : null, // Convert to Date object
+    routine_year: routine?.routine_year || null,      // Add this line
   };
   departmentError.value = "";
   batchError.value = "";
   yearError.value = "";
   semesterError.value = "";
+  effectiveFromError.value = ""; // Add this line
+  routineYearError.value = "";   // Add this line
   isRoutineInfoModalVisible.value = true;
+  console.log("isRoutineInfoModalVisible set to:", isRoutineInfoModalVisible.value); // Added for debugging
 };
 
 const closeRoutineInfoModal = () => {
@@ -972,11 +1046,15 @@ const closeRoutineInfoModal = () => {
     batch: null,
     year: null,
     semester: null,
+    effective_from: null, // Add this line
+    routine_year: null,    // Add this line
   };
   departmentError.value = "";
   batchError.value = "";
   yearError.value = "";
   semesterError.value = "";
+  effectiveFromError.value = ""; // Add this line
+  routineYearError.value = "";   // Add this line
 };
 
 const saveRoutineInfo = async () => {
@@ -1008,11 +1086,17 @@ const saveRoutineInfo = async () => {
   }
 
   try {
+    const effective_from_formatted = editedRoutineInfo.value.effective_from
+      ? new Date(editedRoutineInfo.value.effective_from).toISOString().split('T')[0]
+      : null;
+
     const response = await apiClient.patch(`/routines/${routineSlug}/`, {
       department: editedRoutineInfo.value.department,
       batch: editedRoutineInfo.value.batch,
       year: editedRoutineInfo.value.year,
       semester: editedRoutineInfo.value.semester,
+      effective_from: effective_from_formatted,
+      routine_year: editedRoutineInfo.value.routine_year,
     });
 
     // Update the routine data in store
@@ -1050,6 +1134,10 @@ const saveRoutineInfo = async () => {
               yearError.value = messages;
             } else if (field === "semester") {
               semesterError.value = messages;
+            } else if (field === "effective_from") { // Add backend error handling
+              effectiveFromError.value = messages;
+            } else if (field === "routine_year") { // Add backend error handling
+              routineYearError.value = messages;
             }
           }
         }

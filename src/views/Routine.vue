@@ -25,6 +25,8 @@
         <Column field="batch" header="Batch"></Column>
         <Column field="year" header="Year"></Column>
         <Column field="semester" header="Semester"></Column>
+        <Column field="effective_from" header="Effective From"></Column>
+        <Column field="routine_year" header="Routine Year"></Column>
         <Column field="status" header="Status">
           <template #body="slotProps">
             <div class="relative inline-block">
@@ -564,6 +566,8 @@ const fetchRoutines = async () => {
           batch: element.batch.batch_name,
           year: element.year.title,
           semester: element.semester.title,
+          effective_from: element.effective_from, // Add this
+          routine_year: element.routine_year,     // Add this
           status: element.status?.slug || "draft",
         });
       });
