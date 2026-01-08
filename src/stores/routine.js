@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import apiClient from '../axios';
+import { all } from 'axios';
 
 export const useRoutineStore = defineStore('routine', () => {
   const routineData = ref([]);
@@ -21,7 +22,7 @@ export const useRoutineStore = defineStore('routine', () => {
     }
   }
 
-  const statusOptions = computed(() => 
+  const statusOptions = computed(() =>
     allStatus.value.map(status => ({
       label: status.title,
       value: status.slug,

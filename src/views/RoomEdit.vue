@@ -3,10 +3,28 @@
         <Toast />
         <div class="bg-white dark:bg-gray-800 rounded-lg py-6 mb-6">
             <div class="text-center mb-6">
-                <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-1">Ahsania Mission University of Science & Technology</h2>
-                <h3 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">Department of Computer Science and Engineering</h3>
-                <p class="text-gray-600 dark:text-gray-400">Class Routine Fall-2025 (1st Batch, 3rd Year 1st Semester)</p>
-                <p class="text-gray-500 dark:text-gray-500 text-sm">(Effective from 18-08-2025)</p>
+                <div class="flex justify-between items-center mb-4 relative">
+                    <div class="flex-1">
+                        <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-1">Ahsania Mission University of Science & Technology</h2>
+                        <h3 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ departmentName }}</h3>
+                        <p class="text-gray-600 dark:text-gray-400">Class Routine {{ semesterCodeRoutineYear }} {{ routineSubtitle }}</p>
+                        <p class="text-gray-500 dark:text-gray-500 text-sm">{{ effectiveDate }}</p>
+                    </div>
+                    <div class="flex gap-2 absolute right-0">
+                        <Button 
+                            icon="pi pi-eye" 
+                            label="View Routine" 
+                            class="p-button-info" 
+                            @click="viewRoutine(routineSlug)" 
+                        />
+                        <Button 
+                            icon="pi pi-pencil" 
+                            label="Edit Routine" 
+                            class="p-button-warning" 
+                            @click="editRoutine(routineSlug)" 
+                        />
+                    </div>
+                </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -111,7 +129,19 @@
         <div class="p-fluid">
             <div class="field mb-4">
                 <label for="room" class="font-bold block mb-2">Room</label>
-                <Select id="room" v-model="editedSlot.room" :options="classrooms" optionLabel="name" optionValue="code" placeholder="Select a Room" class="w-full" @change="roomError = ''" />
+                <Select 
+                    id="room" 
+                    v-model="editedSlot.room" 
+                    :options="classrooms" 
+                    optionLabel="name" 
+                    optionValue="code" 
+                    placeholder="Select a Room" 
+                    class="w-full" 
+                    @change="roomError = ''" 
+                    filter
+                    filterPlaceholder="Search by code or name"
+                    :filterFields="['name', 'code', 'room_number']"
+                />
                 <Message v-if="roomError" severity="error" variant="simple">{{ roomError }}</Message>
             </div>
         </div>
@@ -123,8 +153,8 @@
 </template>
 
 <script setup>
-    import { ref, onMounted } from 'vue';
-    import { useRoute } from 'vue-router';
+    import { ref, onMounted, computed } from 'vue';
+    import { useRoute, useRouter } from 'vue-router';
     import { useRoutineStore } from '../stores/routine';
     import Dialog from 'primevue/dialog';
     import Select from 'primevue/select';
@@ -133,8 +163,6 @@
     import Toast from 'primevue/toast';
     import { useToast } from 'primevue/usetoast';
     import apiClient from '../axios';
-    import daysData from '../assets/days.json';
-    import timeslotsData from '../assets/timeslots.json';
 
     const isEditModalVisible = ref(false);
     const editedSlot = ref(null);
@@ -143,41 +171,99 @@
 
     const routineStore = useRoutineStore();
     const route = useRoute();
+    const router = useRouter();
     const toast = useToast();
     const routineSlug = route.params.slug;
 
     const roomError = ref('');
     const routineData = ref([]);
-    const days = ref(daysData || []);
-    const timeslots = ref(timeslotsData || []);
+
+const departmentName = computed(() => {
+  return routineData.value.department?.department_name || 'Department Name';
+});
+
+const routineSubtitle = computed(() => {
+  if (!routineData.value) return '';
+  const batchName = routineData.value.batch?.batch_name || '';
+  const yearTitle = routineData.value.year?.title || '';
+  const semesterTitle = routineData.value.semester?.code || '';
+  
+  if (batchName && yearTitle && semesterTitle) {
+    return `(${batchName}, ${yearTitle}, ${semesterTitle} Semister)`;
+  }
+  return '';
+});
+
+const effectiveDate = computed(() => {
+  if (routineStore.routineData?.effective_from) {
+    return `(Effective from ${routineStore.routineData.effective_from})`;
+  }
+  return '';
+});
+
+const semesterCodeRoutineYear = computed(() => {
+  if (!routineStore.routineData) return 'Fall-2025';
+  const semesterCode = routineStore.routineData.semester?.title || '';
+  const routineYear = routineStore.routineData.routine_year || '';
+  
+  if (semesterCode && routineYear) {
+    return `${semesterCode}-${routineYear}`;
+  }
+  return 'Fall-2025'; // Fallback to original if data not available
+});
+
+    const days = ref([]);
+    const timeslots = ref([]);
 
     const slotColspan = (daySlots) => {
         if (!daySlots || !Array.isArray(daySlots)) return;
         let i = 0;
         while (i < daySlots.length) {
-            const colspan = daySlots[i].colspan || 1;
+            if (daySlots[i].type === "hidden") {
+            i++;
+            continue;
+            }
+            let remainingColspan = 0;
+            let tempColspan = 0;
+            let colspan = daySlots[i].colspan || 1;
+
+            // Prevent colspan from spanning over a break
             if (colspan > 1) {
-                for (let j = 1; j < colspan; j++) {
-                    if(daySlots[i + j].type === 'break' || daySlots[i + j].type === 'lunch'){
-                        daySlots[i].colspan = j;
-                        const tempColspan = colspan - j;
-                        j = j + 1;
-                        daySlots[i + j] = { ...daySlots[i], colspan: tempColspan, type: 'Available',  slotIndex: daySlots[i + j + 1]?.slotIndex || null, id: daySlots[i + j + 1]?.id || null, start_time: daySlots[i + j + 1]?.start_time || null, end_time: daySlots[i + j + 1]?.end_time || null, edit: false };
-                        if(daySlots[i + j + 1] && tempColspan > 1){
-                            daySlots[i + j + 1] = { ...daySlots[i + j + 1], type: 'hidden'};
-                        }
-                        continue;
-                    }
-                    if (i + j < daySlots.length) {
-                        if(daySlots[i + j].type){
-                            daySlots[i + j].type = 'hidden';
-                        }
-                    }
+            for (let j = 1; j < colspan; j++) {
+                if (
+                i + j < daySlots.length &&
+                (daySlots[i + j].type === "break" || daySlots[i + j].type === "lunch")
+                ) {
+                daySlots[i].colspan = j;
+                remainingColspan = j - colspan;
+                tempColspan = colspan - j;
+                j = j + 1;
+                daySlots[i + j] = {
+                    ...daySlots[i],
+                    colspan: tempColspan,
+                    type: "Available",
+                    slotIndex: daySlots[i + j]?.slotIndex || null,
+                    id: daySlots[i + j]?.id || null,
+                    start_time: daySlots[i + j]?.start_time || null,
+                    end_time: daySlots[i + j]?.end_time || null,
+                    edit: false,
+                };
+                if (daySlots[i + j + 1] && tempColspan > 1) {
+                    daySlots[i + j + 1] = { ...daySlots[i + j + 1], type: "hidden" };
+                }
+                continue;
+                }
+                if (i + j < daySlots.length) {
+                if (daySlots[i + j].type) {
+                    daySlots[i + j].type = "hidden";
+                }
                 }
             }
+            }
+
             i += colspan;
         }
-    }
+        };
 
     const initializeRoutineData = () => {
         const routineHead = ref({
@@ -340,6 +426,19 @@
         clearErrors();
     };
 
+    const fetchStaticData = async () => {
+        try {
+            const [daysResponse, timeslotsResponse] = await Promise.all([
+                apiClient.get('/routines/days/'),
+                apiClient.get('/routines/timeslots/')
+            ]);
+            days.value = daysResponse.data;
+            timeslots.value = timeslotsResponse.data;
+        } catch (error) {
+            console.error('Error fetching static data:', error);
+        }
+    };
+
     const fetchRoutine = async () => {
         try {
             const routineResponse = await apiClient.get(`/routines/${routineSlug}`);
@@ -350,7 +449,16 @@
         }
     }
     
+    const viewRoutine = (slug) => {
+        router.push({ name: 'RoutineView', params: { slug } });
+    };
+    
+    const editRoutine = (slug) => {
+        router.push({ name: 'RoutineEdit', params: { slug } });
+    };
+    
     onMounted(async () => {
+        await fetchStaticData();
         if (!routineStore.routineData || (Array.isArray(routineStore.routineData) && routineStore.routineData.length === 0)) {
             fetchRoutine();
         } else {

@@ -2,19 +2,47 @@
   <div class="container mx-auto py-4">
     <div class="bg-white dark:bg-gray-800 rounded-lg py-6 mb-6">
       <div class="text-center mb-6">
-        <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-1">
-          Ahsania Mission University of Science & Technology
-        </h2>
-        <h3 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">
-          {{
-            routineData.department?.name ||
-            "Department of Computer Science and Engineering"
-          }}
-        </h3>
-        <p class="text-gray-600 dark:text-gray-400">{{ getPageTitle() }}</p>
-        <p class="text-gray-500 dark:text-gray-500 text-sm">
-          (Effective from 18-08-2025)
-        </p>
+        <div class="flex justify-between items-center mb-4 relative">
+          <div class="flex-1">
+            <h2
+              class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-1"
+            >
+              Ahsania Mission University of Science & Technology
+            </h2>
+            <h3
+              class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2"
+            >
+              {{
+                routineData.department?.department_name ||
+                "Department of Computer Science and Engineering"
+              }}
+            </h3>
+            <p class="text-gray-600 dark:text-gray-400">Class Routine {{ semesterCodeRoutineYear }} {{ routineSubtitle }}</p>
+            <p class="text-gray-500 dark:text-gray-500 text-sm">
+              {{ effectiveDate }}
+            </p>
+          </div>
+          <div class="flex gap-2 absolute right-0" v-if="routine?.slug">
+            <Button
+              icon="pi pi-pencil"
+              label="Edit Routine"
+              class="p-button-warning"
+              @click="editRoutine(routine.slug)"
+            />
+            <Button
+              icon="pi pi-building"
+              label="Edit Room"
+              class="p-button-info"
+              @click="editRoom(routine.slug)"
+            />
+            <Button
+              icon="pi pi-print"
+              label="Print"
+              class="p-button-secondary"
+              @click="generatePdf(routine.slug)"
+            />    
+          </div>
+        </div>
       </div>
       <div class="overflow-x-auto">
         <table
@@ -77,7 +105,8 @@
                       <div v-if="slot.type === 'Available'">
                         {{ slot.course?.course_code || slot.course?.code || ""
                         }}<br />
-                        {{ slot.teacher?.first_name }} {{ slot.teacher?.last_name }}
+                        {{ slot.teacher?.first_name }}
+                        {{ slot.teacher?.last_name }}
                         <br />
                         <template v-if="slot.room">
                           Room - {{ slot.room?.room_number || "" }}
@@ -159,20 +188,34 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
-import { useRoute } from "vue-router";
+import { ref, onMounted, computed } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import Button from "primevue/button";
 import apiClient from "../axios";
-import daysData from "../assets/days.json";
-import timeslotsData from "../assets/timeslots.json";
 
 const route = useRoute();
+const router = useRouter();
 const routineSlug = route.params.slug;
+const filterType = route.query.teacher
+  ? "teacher"
+  : route.query.department
+  ? "department"
+  : route.query.classroom
+  ? "classroom"
+  : route.query.batch
+  ? "batch"
+  : null;
+const filterValue =
+  route.query.teacher ||
+  route.query.department ||
+  route.query.classroom ||
+  route.query.batch;
 
 const routineData = ref({});
 const routine = ref(null);
 const loading = ref(false);
-const days = ref(daysData || []);
-const timeslots = ref(timeslotsData || []);
+const days = ref([]);
+const timeslots = ref([]);
 
 const routineCourses = ref([]);
 const routineTeachers = ref([]);
@@ -220,7 +263,6 @@ const slotColspan = (daySlots) => {
           daySlots[i].colspan = j;
           remainingColspan = j - colspan;
           tempColspan = colspan - j;
-          console.log(daySlots[i + j]);
           j = j + 1;
           daySlots[i + j] = {
             ...daySlots[i],
@@ -232,7 +274,6 @@ const slotColspan = (daySlots) => {
             end_time: daySlots[i + j]?.end_time || null,
             edit: false,
           };
-          console.log(daySlots[i + j]);
           if (daySlots[i + j + 1] && tempColspan > 1) {
             daySlots[i + j + 1] = { ...daySlots[i + j + 1], type: "hidden" };
           }
@@ -308,11 +349,54 @@ const initializeRoutineData = () => {
   extractCoursesAndTeachers();
 };
 
+const fetchStaticData = async () => {
+  try {
+    const [daysResponse, timeslotsResponse] = await Promise.all([
+      apiClient.get('/routines/days/'),
+      apiClient.get('/routines/timeslots/')
+    ]);
+    days.value = daysResponse.data;
+    timeslots.value = timeslotsResponse.data;
+  } catch (error) {
+    console.error('Error fetching static data:', error);
+  }
+};
+
 const fetchRoutine = async () => {
   loading.value = true;
   try {
-    const response = await apiClient.get(`/routines/${routineSlug}/`);
-    routine.value = response.data;
+    // If we have a routine slug, fetch the routine directly
+    if (routineSlug) {
+      const response = await apiClient.get(`/routines/${routineSlug}/`);
+      routine.value = response.data;
+      initializeRoutineData();
+      return;
+    }
+
+    // Otherwise, use filtered approach
+    if (!filterType || !filterValue) {
+      routine.value = null;
+      initializeRoutineData();
+      return;
+    }
+
+    const response = await apiClient.get(
+      `/routine-data/filtered/?${filterType}=${filterValue}`
+    );
+    const routineDataList = response.data;
+
+    if (routineDataList.length === 0) {
+      routine.value = null;
+      initializeRoutineData();
+      return;
+    }
+
+    // Group the routine data by routine and take the first one
+    const firstRoutineData = routineDataList[0];
+    routine.value = {
+      ...firstRoutineData.routine,
+      routine_data: routineDataList,
+    };
     initializeRoutineData();
   } catch (error) {
     console.error("Error fetching routine:", error);
@@ -321,14 +405,68 @@ const fetchRoutine = async () => {
   }
 };
 
-const getPageTitle = () => {
-  if (routineData.value && routineData.value.batch) {
-    return `Class Routine Fall-2025 (${routineData.value.batch.name}, ${routineData.value.year.name} ${routineData.value.semester.name})`;
+const routineSubtitle = computed(() => {
+  if (!routineData.value) return '';
+  const batchName = routineData.value.batch?.batch_name || '';
+  const yearTitle = routineData.value.year?.title || '';
+  const semesterTitle = routineData.value.semester?.code || '';
+  
+  if (batchName && yearTitle && semesterTitle) {
+    return `(${batchName}, ${yearTitle}, ${semesterTitle} Semister)`;
   }
-  return "Class Routine Fall-2025";
+  return '';
+});
+
+const semesterCodeRoutineYear = computed(() => {
+  if (!routine.value) return 'Fall-2025';
+  const semesterCode = routine.value.semester?.title || '';
+  const routineYear = routine.value.routine_year || '';
+  
+  if (semesterCode && routineYear) {
+    return `${semesterCode}-${routineYear}`;
+  }
+  return 'Fall-2025'; // Fallback to original if data not available
+});
+
+const effectiveDate = computed(() => {
+  if (routine.value?.effective_from) {
+    return `(Effective from ${routine.value.effective_from})`;
+  }
+  return '';
+});
+
+const editRoutine = (slug) => {
+  router.push({ name: "RoutineEdit", params: { slug } });
 };
 
-onMounted(() => {
+const editRoom = (slug) => {
+  router.push({ name: "RoomEdit", params: { slug } });
+};
+
+const generatePdf = async (slug) => {
+  try {
+    const response = await apiClient.get(`/routines/${slug}/generate_pdf/`, {
+      responseType: 'blob', // Important for handling binary data like PDF
+    });
+
+    // Create a blob URL for the PDF
+    const fileURL = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+    
+    // Open the PDF in a new tab
+    window.open(fileURL, '_blank');
+
+    // Clean up the blob URL after a short delay
+    setTimeout(() => window.URL.revokeObjectURL(fileURL), 100);
+
+  } catch (error) {
+    console.error("Error generating PDF:", error);
+    // Optionally, show a toast message to the user
+    // toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to generate PDF.', life: 3000 });
+  }
+};
+
+onMounted(async () => {
+  await fetchStaticData();
   fetchRoutine();
 });
 </script>

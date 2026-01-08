@@ -3,18 +3,46 @@
     <Toast />
     <div class="bg-white dark:bg-gray-800 rounded-lg py-6 mb-6">
       <div class="text-center mb-6">
-        <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-1">
-          Ahsania Mission University of Science & Technology
-        </h2>
-        <h3 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">
-          Department of Computer Science and Engineering
-        </h3>
-        <p class="text-gray-600 dark:text-gray-400">
-          Class Routine Fall-2025 (1st Batch, 3rd Year 1st Semester)
-        </p>
-        <p class="text-gray-500 dark:text-gray-500 text-sm">
-          (Effective from 18-08-2025)
-        </p>
+        <div class="flex justify-between items-center mb-4 relative">
+          <div class="flex-1">
+            <h2
+              class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-1"
+            >
+              Ahsania Mission University of Science & Technology
+            </h2>
+            <h3
+              class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2"
+            >
+              {{ departmentName }}
+            </h3>
+            <p class="text-gray-600 dark:text-gray-400">
+              Class Routine {{ semesterCodeRoutineYear }} {{ routineSubtitle }}
+            </p>
+            <p class="text-gray-500 dark:text-gray-500 text-sm">
+              {{ effectiveDate }}
+            </p>
+          </div>
+          <div class="flex gap-2 absolute right-0">
+            <Button
+              icon="pi pi-cog"
+              label="Edit Routine Info"
+              class="p-button-secondary"
+              @click="openRoutineInfoModal"
+            />
+            <Button
+              icon="pi pi-eye"
+              label="View Routine"
+              class="p-button-info"
+              @click="viewRoutine(routineSlug)"
+            />
+            <Button
+              icon="pi pi-building"
+              label="Edit Room"
+              class="p-button-secondary"
+              @click="editRoom(routineSlug)"
+            />
+          </div>
+        </div>
       </div>
       <div class="overflow-x-auto">
         <table
@@ -197,6 +225,9 @@
           @change="courseError = ''"
           :loading="loadingCourses"
           optionDisabled="disabled"
+          filter
+          filterPlaceholder="Search by code or name"
+          :filterFields="['name', 'course_code']"
         >
           <template #option="slotProps">
             <div class="flex flex-col">
@@ -227,6 +258,9 @@
           class="w-full"
           @change="teacherError = ''"
           optionDisabled="disabled"
+          filter
+          filterPlaceholder="Search by code or name"
+          :filterFields="['name', 'teacher_code']"
         >
           <template #option="slotProps">
             <div class="flex flex-col">
@@ -234,11 +268,10 @@
               <small
                 :class="{
                   'text-green-800':
-                    slotProps.option.status.slug === 'active-teacher',
-                  'text-red-800':
-                    slotProps.option.status.slug !== 'active-teacher',
+                    slotProps.option.availability === 'Available',
+                  'text-red-800': slotProps.option.availability !== 'Available',
                 }"
-                >{{ slotProps.option.status.title }}</small
+                >{{ slotProps.option.availability }}</small
               >
             </div>
           </template>
@@ -262,11 +295,103 @@
       <Button label="Save" icon="pi pi-check" @click="saveEditedSlot" />
     </template>
   </Dialog>
+
+  <Dialog
+    v-model:visible="isRoutineInfoModalVisible"
+    modal
+    header="Edit Routine Information"
+    :style="{ width: '500px' }"
+    @hide="closeRoutineInfoModal"
+  >
+    <div class="p-fluid">
+      <div class="field mb-4">
+        <label for="department" class="font-bold block mb-2">Department</label>
+        <Select
+          id="department"
+          v-model="editedRoutineInfo.department"
+          :options="departments"
+          optionLabel="name"
+          optionValue="code"
+          placeholder="Select a Department"
+          class="w-full"
+          @change="departmentError = ''"
+          filter
+          filterPlaceholder="Search by name"
+        />
+        <Message v-if="departmentError" severity="error" variant="simple">{{
+          departmentError
+        }}</Message>
+      </div>
+      <div class="field mb-4">
+        <label for="batch" class="font-bold block mb-2">Batch</label>
+        <Select
+          id="batch"
+          v-model="editedRoutineInfo.batch"
+          :options="batches"
+          optionLabel="name"
+          optionValue="id"
+          placeholder="Select a Batch"
+          class="w-full"
+          @change="batchError = ''"
+          filter
+          filterPlaceholder="Search by name"
+        />
+        <Message v-if="batchError" severity="error" variant="simple">{{
+          batchError
+        }}</Message>
+      </div>
+      <div class="field mb-4">
+        <label for="year" class="font-bold block mb-2">Year</label>
+        <Select
+          id="year"
+          v-model="editedRoutineInfo.year"
+          :options="years"
+          optionLabel="name"
+          optionValue="code"
+          placeholder="Select a Year"
+          class="w-full"
+          @change="yearError = ''"
+          filter
+          filterPlaceholder="Search by name"
+        />
+        <Message v-if="yearError" severity="error" variant="simple">{{
+          yearError
+        }}</Message>
+      </div>
+      <div class="field mb-4">
+        <label for="semester" class="font-bold block mb-2">Semester</label>
+        <Select
+          id="semester"
+          v-model="editedRoutineInfo.semester"
+          :options="semesters"
+          optionLabel="name"
+          optionValue="code"
+          placeholder="Select a Semester"
+          class="w-full"
+          @change="semesterError = ''"
+          filter
+          filterPlaceholder="Search by name"
+        />
+        <Message v-if="semesterError" severity="error" variant="simple">{{
+          semesterError
+        }}</Message>
+      </div>
+    </div>
+    <template #footer>
+      <Button
+        label="Cancel"
+        icon="pi pi-times"
+        class="p-button-text"
+        @click="closeRoutineInfoModal"
+      />
+      <Button label="Save" icon="pi pi-check" @click="saveRoutineInfo" />
+    </template>
+  </Dialog>
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from "vue";
-import { useRoute } from "vue-router";
+import { ref, onMounted, watch, computed } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useRoutineStore } from "../stores/routine";
 import Dialog from "primevue/dialog";
 import Select from "primevue/select";
@@ -275,27 +400,76 @@ import Message from "primevue/message";
 import Toast from "primevue/toast";
 import { useToast } from "primevue/usetoast";
 import apiClient from "../axios";
-import daysData from "../assets/days.json";
-import timeslotsData from "../assets/timeslots.json";
 
 const isEditModalVisible = ref(false);
+const isRoutineInfoModalVisible = ref(false);
 const loadingCourses = ref(false);
 const editedSlot = ref(null);
+const editedRoutineInfo = ref({
+  department: null,
+  batch: null,
+  year: null,
+  semester: null,
+});
 const currentDayIndex = ref(null);
 const currentTimeslotId = ref(null);
 
 const routineStore = useRoutineStore(); // Initialize the store
 const route = useRoute();
+const router = useRouter();
 const toast = useToast();
 const routineSlug = route.params.slug; // Get slug from route
 
 const courseError = ref("");
 const teacherError = ref("");
 const generalError = ref("");
+const departmentError = ref("");
+const batchError = ref("");
+const yearError = ref("");
+const semesterError = ref("");
 const routineData = ref([]);
+
+const departments = ref([]);
+const batches = ref([]);
+const years = ref([]);
+const semesters = ref([]);
+
+const departmentName = computed(() => {
+  return routineData.value.department?.department_name || 'Department Name';
+});
+
+const routineSubtitle = computed(() => {
+  if (!routineData.value) return '';
+  const batchName = routineData.value.batch?.batch_name || '';
+  const yearTitle = routineData.value.year?.title || '';
+  const semesterTitle = routineData.value.semester?.code || '';
+  
+  if (batchName && yearTitle && semesterTitle) {
+    return `(${batchName}, ${yearTitle}, ${semesterTitle} Semister)`;
+  }
+  return '';
+});
+
+const effectiveDate = computed(() => {
+  if (routineStore.routineData?.effective_from) {
+    return `(Effective from ${routineStore.routineData.effective_from})`;
+  }
+  return '';
+});
+
+const semesterCodeRoutineYear = computed(() => {
+  if (!routineStore.routineData) return '';
+  const semesterCode = routineStore.routineData.semester?.title || '';
+  const routineYear = routineStore.routineData.routine_year || '';
+  
+  if (semesterCode && routineYear) {
+    return `${semesterCode}-${routineYear}`;
+  }
+  return 'Fall-2025'; // Fallback to original if data not available
+});
 const slotToEdit = ref(null);
-const days = ref(daysData || []);
-const timeslots = ref(timeslotsData || []);
+const days = ref([]);
+const timeslots = ref([]);
 const courses = ref([]);
 
 // Function to initialize routineData based on days and timeslots
@@ -360,7 +534,6 @@ const initializeRoutineData = () => {
               parseInt(r.status?.slug) != "hidden-routine_data"
           ) || null;
         const course = routineEntry?.course || null;
-        console.log(routineEntry);
         return {
           slotIndex: timeslot.slot_name, // Using slot_name as slotIndex for now
           type:
@@ -397,17 +570,24 @@ const initializeRoutineData = () => {
   };
 };
 
+const fetchStaticData = async () => {
+  try {
+    const [daysResponse, timeslotsResponse] = await Promise.all([
+      apiClient.get("/routines/days/"),
+      apiClient.get("/routines/timeslots/"),
+    ]);
+    days.value = daysResponse.data;
+    timeslots.value = timeslotsResponse.data;
+  } catch (error) {
+    console.error("Error fetching static data:", error);
+  }
+};
+
 const teachers = ref([]);
 const getCourse = async () => {
   loadingCourses.value = true;
   const routine = routineStore.routineData;
-  if (
-    routine &&
-    routine.department &&
-    routine.year &&
-    routine.semester &&
-    routine.batch
-  ) {
+  if (routine && routine.department && routine.year && routine.semester) {
     try {
       const response = await apiClient.post(
         "/courses/get_courses_for_routine/",
@@ -415,7 +595,6 @@ const getCourse = async () => {
           department: routine.department.slug,
           year: routine.year.slug,
           semester: routine.semester.slug,
-          batch: routine.batch.slug,
           timeslot: currentTimeslotId.value,
           day_of_week: currentDayIndex.value,
         }
@@ -473,7 +652,8 @@ watch(
           slug: t.code,
           teacher_code: t.code,
           status: t.status,
-          disabled: t.status?.slug !== "active-teacher",
+          availability: t.availability,
+          disabled: t.availability !== "Available",
         }));
 
         if (teachers.value.length === 1) {
@@ -506,20 +686,25 @@ const openEditModal = async (dayId, timeslotId) => {
 const slotColspan = (daySlots) => {
   if (!daySlots || !Array.isArray(daySlots)) return;
   let i = 0;
-  let tempColspan = 0;
   while (i < daySlots.length) {
-    const colspan = daySlots[i].colspan || 1;
+    if (daySlots[i].type === "hidden") {
+      i++;
+      continue;
+    }
     let remainingColspan = 0;
+    let tempColspan = 0;
+    let colspan = daySlots[i].colspan || 1;
+
+    // Prevent colspan from spanning over a break
     if (colspan > 1) {
       for (let j = 1; j < colspan; j++) {
         if (
-          daySlots[i + j].type === "break" ||
-          daySlots[i + j].type === "lunch"
+          i + j < daySlots.length &&
+          (daySlots[i + j].type === "break" || daySlots[i + j].type === "lunch")
         ) {
           daySlots[i].colspan = j;
           remainingColspan = j - colspan;
           tempColspan = colspan - j;
-          if (daySlots[i].status.slug == "hidden-routine_data") return;
           j = j + 1;
           daySlots[i + j] = {
             ...daySlots[i],
@@ -543,6 +728,7 @@ const slotColspan = (daySlots) => {
         }
       }
     }
+
     i += colspan;
   }
 };
@@ -618,33 +804,7 @@ const saveEditedSlot = async () => {
       teacher: editedSlot.value.teacher,
       routine: routineStore.routineData?.slug,
     });
-    const selectedCourse = courses.value.find(
-      (c) => c.code === editedSlot.value.course
-    );
-    const selectedTeacher = teachers.value.find(
-      (t) => t.code === editedSlot.value.teacher
-    );
-
-    slot.course = selectedCourse
-      ? {
-          name: selectedCourse.name,
-          code: selectedCourse.code,
-          course_code: selectedCourse.course_code,
-        }
-      : null;
-    slot.teacher = selectedTeacher
-      ? {
-          teacher_name: selectedTeacher.name,
-          code: selectedTeacher.code,
-          teacher_code: selectedTeacher.teacher_code,
-        }
-      : null;
-    // If the slot was empty, change its type to 'class'
-    if (slot.type === "empty" && (slot.course || slot.teacher)) {
-      slot.type = "Available";
-    }
-    slot.colspan = selectedCourse.credit_hours || 1;
-    slotColspan(dayData.slots);
+    await fetchRoutine();
     isEditModalVisible.value = false;
     editedSlot.value = null;
     currentDayIndex.value = null;
@@ -758,6 +918,154 @@ const closeEditModal = () => {
   currentTimeslotId.value = null;
   clearErrors();
 };
+
+const fetchFormData = async () => {
+  try {
+    const response = await apiClient.get("/data_cache/form_data/");
+    departments.value = response.data.departments.map((d) => ({
+      name: d.department_name,
+      code: d.department_id,
+    }));
+    batches.value = response.data.batches.map((b) => ({
+      name: b.batch_name,
+      id: b.batch_id,
+    }));
+    years.value = response.data.years.map((y) => ({
+      name: y.title,
+      code: y.year_id,
+    }));
+    semesters.value = response.data.semesters.map((s) => ({
+      name: s.title,
+      code: s.semester_id,
+    }));
+  } catch (error) {
+    console.error("Error fetching form data:", error);
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to fetch form data.",
+      life: 3000,
+    });
+  }
+};
+
+const openRoutineInfoModal = async () => {
+  await fetchFormData();
+  const routine = routineStore.routineData;
+  editedRoutineInfo.value = {
+    department: routine?.department?.department_id || null,
+    batch: routine?.batch?.batch_id || null,
+    year: routine?.year?.year_id || null,
+    semester: routine?.semester?.semester_id || null,
+  };
+  departmentError.value = "";
+  batchError.value = "";
+  yearError.value = "";
+  semesterError.value = "";
+  isRoutineInfoModalVisible.value = true;
+};
+
+const closeRoutineInfoModal = () => {
+  isRoutineInfoModalVisible.value = false;
+  editedRoutineInfo.value = {
+    department: null,
+    batch: null,
+    year: null,
+    semester: null,
+  };
+  departmentError.value = "";
+  batchError.value = "";
+  yearError.value = "";
+  semesterError.value = "";
+};
+
+const saveRoutineInfo = async () => {
+  departmentError.value = "";
+  batchError.value = "";
+  yearError.value = "";
+  semesterError.value = "";
+
+  let hasError = false;
+  if (!editedRoutineInfo.value.department) {
+    departmentError.value = "Department is required.";
+    hasError = true;
+  }
+  if (!editedRoutineInfo.value.batch) {
+    batchError.value = "Batch is required.";
+    hasError = true;
+  }
+  if (!editedRoutineInfo.value.year) {
+    yearError.value = "Year is required.";
+    hasError = true;
+  }
+  if (!editedRoutineInfo.value.semester) {
+    semesterError.value = "Semester is required.";
+    hasError = true;
+  }
+
+  if (hasError) {
+    return;
+  }
+
+  try {
+    const response = await apiClient.patch(`/routines/${routineSlug}/`, {
+      department: editedRoutineInfo.value.department,
+      batch: editedRoutineInfo.value.batch,
+      year: editedRoutineInfo.value.year,
+      semester: editedRoutineInfo.value.semester,
+    });
+
+    // Update the routine data in store
+    await fetchRoutine();
+
+    isRoutineInfoModalVisible.value = false;
+    closeRoutineInfoModal();
+    toast.add({
+      severity: "success",
+      summary: "Success",
+      detail: "Routine information updated successfully.",
+      life: 3000,
+    });
+  } catch (error) {
+    if (error.response && error.response.data) {
+      const backendErrors = error.response.data;
+      if (backendErrors.error) {
+        toast.add({
+          severity: "error",
+          summary: "Error",
+          detail: backendErrors.error,
+          life: 3000,
+        });
+      } else {
+        for (const field in backendErrors) {
+          if (Object.hasOwnProperty.call(backendErrors, field)) {
+            const messages = Array.isArray(backendErrors[field])
+              ? backendErrors[field].join(", ")
+              : backendErrors[field];
+            if (field === "department") {
+              departmentError.value = messages;
+            } else if (field === "batch") {
+              batchError.value = messages;
+            } else if (field === "year") {
+              yearError.value = messages;
+            } else if (field === "semester") {
+              semesterError.value = messages;
+            }
+          }
+        }
+      }
+    } else {
+      console.error("An unexpected error occurred:", error);
+      toast.add({
+        severity: "error",
+        summary: "Error",
+        detail: "An unexpected error occurred while updating routine information.",
+        life: 3000,
+      });
+    }
+  }
+};
+
 const fetchRoutine = async () => {
   try {
     const routineResponse = await apiClient.get(`/routines/${routineSlug}`);
@@ -770,7 +1078,16 @@ const fetchRoutine = async () => {
   }
 };
 
+const viewRoutine = (slug) => {
+  router.push({ name: "RoutineView", params: { slug } });
+};
+
+const editRoom = (slug) => {
+  router.push({ name: "RoomEdit", params: { slug } });
+};
+
 onMounted(async () => {
+  await fetchStaticData();
   if (
     !routineStore.routineData ||
     (Array.isArray(routineStore.routineData) &&
