@@ -430,7 +430,7 @@ import Button from "primevue/button";
 import Message from "primevue/message";
 import Toast from "primevue/toast";
 import DatePicker from "primevue/datepicker"; // Add this import
-import InputText from "primevue/inputtext";   // Add this import
+import InputText from "primevue/inputtext"; // Add this import
 import { useToast } from "primevue/usetoast";
 import apiClient from "../axios";
 
@@ -473,37 +473,37 @@ const years = ref([]);
 const semesters = ref([]);
 
 const departmentName = computed(() => {
-  return routineData.value.department?.department_name || 'Department Name';
+  return routineData.value.department?.department_name || "Department Name";
 });
 
 const routineSubtitle = computed(() => {
-  if (!routineData.value) return '';
-  const batchName = routineData.value.batch?.batch_name || '';
-  const yearTitle = routineData.value.year?.title || '';
-  const semesterTitle = routineData.value.semester?.code || '';
-  
+  if (!routineData.value) return "";
+  const batchName = routineData.value.batch?.batch_name || "";
+  const yearTitle = routineData.value.year?.title || "";
+  const semesterTitle = routineData.value.semester?.code || "";
+
   if (batchName && yearTitle && semesterTitle) {
     return `(${batchName}, ${yearTitle}, ${semesterTitle} Semister)`;
   }
-  return '';
+  return "";
 });
 
 const effectiveDate = computed(() => {
   if (routineStore.routineData?.effective_from) {
     return `(Effective from ${routineStore.routineData.effective_from})`;
   }
-  return '';
+  return "";
 });
 
 const semesterCodeRoutineYear = computed(() => {
-  if (!routineStore.routineData) return '';
-  const semesterCode = routineStore.routineData.semester?.title || '';
-  const routineYear = routineStore.routineData.routine_year || '';
-  
+  if (!routineStore.routineData) return "";
+  const semesterCode = routineStore.routineData.semester?.title || "";
+  const routineYear = routineStore.routineData.routine_year || "";
+
   if (semesterCode && routineYear) {
     return `${semesterCode}-${routineYear}`;
   }
-  return 'Fall-2025'; // Fallback to original if data not available
+  return "Fall-2025"; // Fallback to original if data not available
 });
 const slotToEdit = ref(null);
 const days = ref([]);
@@ -1026,17 +1026,22 @@ const openRoutineInfoModal = async () => {
     batch: routine?.batch?.batch_id || null,
     year: routine?.year?.year_id || null,
     semester: routine?.semester?.semester_id || null,
-    effective_from: routine?.effective_from ? new Date(routine.effective_from) : null, // Convert to Date object
-    routine_year: routine?.routine_year || null,      // Add this line
+    effective_from: routine?.effective_from
+      ? new Date(routine.effective_from)
+      : null, // Convert to Date object
+    routine_year: routine?.routine_year || null, // Add this line
   };
   departmentError.value = "";
   batchError.value = "";
   yearError.value = "";
   semesterError.value = "";
   effectiveFromError.value = ""; // Add this line
-  routineYearError.value = "";   // Add this line
+  routineYearError.value = ""; // Add this line
   isRoutineInfoModalVisible.value = true;
-  console.log("isRoutineInfoModalVisible set to:", isRoutineInfoModalVisible.value); // Added for debugging
+  console.log(
+    "isRoutineInfoModalVisible set to:",
+    isRoutineInfoModalVisible.value
+  ); // Added for debugging
 };
 
 const closeRoutineInfoModal = () => {
@@ -1047,14 +1052,14 @@ const closeRoutineInfoModal = () => {
     year: null,
     semester: null,
     effective_from: null, // Add this line
-    routine_year: null,    // Add this line
+    routine_year: null, // Add this line
   };
   departmentError.value = "";
   batchError.value = "";
   yearError.value = "";
   semesterError.value = "";
   effectiveFromError.value = ""; // Add this line
-  routineYearError.value = "";   // Add this line
+  routineYearError.value = ""; // Add this line
 };
 
 const saveRoutineInfo = async () => {
@@ -1086,9 +1091,14 @@ const saveRoutineInfo = async () => {
   }
 
   try {
-    const effective_from_formatted = editedRoutineInfo.value.effective_from
-      ? new Date(editedRoutineInfo.value.effective_from).toISOString().split('T')[0]
-      : null;
+    let effective_from_formatted = null;
+    if (editedRoutineInfo.value.effective_from) {
+      const date = new Date(editedRoutineInfo.value.effective_from);
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      effective_from_formatted = `${year}-${month}-${day}`;
+    }
 
     const response = await apiClient.patch(`/routines/${routineSlug}/`, {
       department: editedRoutineInfo.value.department,
@@ -1134,9 +1144,11 @@ const saveRoutineInfo = async () => {
               yearError.value = messages;
             } else if (field === "semester") {
               semesterError.value = messages;
-            } else if (field === "effective_from") { // Add backend error handling
+            } else if (field === "effective_from") {
+              // Add backend error handling
               effectiveFromError.value = messages;
-            } else if (field === "routine_year") { // Add backend error handling
+            } else if (field === "routine_year") {
+              // Add backend error handling
               routineYearError.value = messages;
             }
           }
@@ -1147,7 +1159,8 @@ const saveRoutineInfo = async () => {
       toast.add({
         severity: "error",
         summary: "Error",
-        detail: "An unexpected error occurred while updating routine information.",
+        detail:
+          "An unexpected error occurred while updating routine information.",
         life: 3000,
       });
     }
