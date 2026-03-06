@@ -18,9 +18,9 @@
         <div class="flex items-center gap-4">
           <div class="hidden sm:flex sm:gap-4">
             <Button :icon="isDarkMode ? 'pi pi-sun' : 'pi pi-moon'" @click="toggleDarkMode" />
-            <a class="block rounded-md bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700" href="#">
+            <router-link to="/login" class="block rounded-md bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700">
               Login
-            </a>
+            </router-link>
 
             <a class="block rounded-md bg-gray-100 px-5 py-2.5 text-sm font-medium text-blue-600 transition hover:text-blue-600/75" href="#">
               Register
@@ -35,9 +35,9 @@
                   <router-link class="text-black transition hover:text-gray-500/75" :to="item.to"> {{ item.label }} </router-link>
                 </li>
                 <li>
-                  <a class="block rounded-md bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700" href="#">
+                  <router-link to="/login" class="block rounded-md bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700">
                     Login
-                  </a>
+                  </router-link>
                 </li>
                 <li>
                   <a class="block rounded-md bg-gray-100 px-5 py-2.5 text-sm font-medium text-blue-600 transition hover:text-blue-600/75" href="#">

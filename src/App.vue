@@ -1,21 +1,25 @@
 <template>
   <div id="app">
-    <Header />
+    <Header v-if="!isLoginPage" />
     <main>
       <router-view />
     </main>
-    <Footer />
+    <Footer v-if="!isLoginPage" />
     <Toast />
   </div>
 </template>
 
 <script setup>
-import { ref, watch, provide, onMounted } from 'vue';
+import { ref, watch, provide, onMounted, computed } from 'vue';
+import { useRoute } from 'vue-router';
 import Header from './components/Header.vue';
 import Footer from './components/Footer.vue';
 import Toast from 'primevue/toast';
 
 const isDarkMode = ref(false);
+const route = useRoute();
+
+const isLoginPage = computed(() => route.path === '/login');
 
 const toggleDarkMode = () => {
   isDarkMode.value = !isDarkMode.value;

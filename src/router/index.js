@@ -8,6 +8,7 @@ import RoutineView from '../views/RoutineView.vue';
 import Teachers from '../views/Teachers.vue';
 import Departments from '../views/Departments.vue';
 import Classrooms from '../views/Classrooms.vue';
+import Login from '../views/Login.vue';
 
 const routes = [
   {
@@ -54,6 +55,11 @@ const routes = [
     path: '/classrooms',
     name: 'Classrooms',
     component: Classrooms,
+  },
+  {
+    path: '/login',
+    name: 'Login',
+    component: Login,
   },
 ];
 
