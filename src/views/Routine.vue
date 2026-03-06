@@ -274,25 +274,31 @@
           >
         </div>
         <div class="field mb-4">
-          <label for="routineYear" class="font-bold block mb-2">Routine Year</label>
+          <label for="routineYear" class="font-bold block mb-2"
+            >Routine Year</label
+          >
           <InputText
             id="routineYear"
             v-model="newRoutine.routine_year"
             type="number"
             placeholder="Enter year"
             class="w-full"
-            :invalid="validationErrors.routine_year && validationErrors.routine_year.length > 0"
+            :invalid="
+              validationErrors.routine_year &&
+              validationErrors.routine_year.length > 0
+            "
           />
           <Message
-            v-if="validationErrors.routine_year && validationErrors.routine_year.length > 0"
+            v-if="
+              validationErrors.routine_year &&
+              validationErrors.routine_year.length > 0
+            "
             severity="error"
             :closable="false"
             variant="simple"
             >{{ validationErrors.routine_year[0] }}</Message
           >
         </div>
-
-        
       </div>
 
       <template #footer>
@@ -326,7 +332,7 @@ import DatePicker from "primevue/datepicker";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Message from "primevue/message"; // Import Message
-import Popover from 'primevue/popover';
+import Popover from "primevue/popover";
 import ConfirmDialog from "primevue/confirmdialog";
 import { useConfirm } from "primevue/useconfirm";
 import { useRouter } from "vue-router";
@@ -351,7 +357,7 @@ const displayModal = ref(false);
 // Function to get the status label from the status value
 const getStatusLabel = (statusValue) => {
   const option = routineStore.statusOptions?.find(
-    (opt) => opt.value === statusValue
+    (opt) => opt.value === statusValue,
   );
   return option ? option.label : "Draft";
 };
@@ -387,7 +393,7 @@ const selectStatus = async (statusValue) => {
     // Check if trying to publish and if there's already a published routine
     if (statusValue === "published-routine") {
       const currentRoutine = routines.value.find(
-        (r) => r.slug === currentRoutineSlug.value
+        (r) => r.slug === currentRoutineSlug.value,
       );
       const existingPublished = routines.value.find(
         (r) =>
@@ -396,7 +402,7 @@ const selectStatus = async (statusValue) => {
           r.batch === currentRoutine.batch &&
           r.year === currentRoutine.year &&
           r.semister === currentRoutine.samister &&
-          r.slug !== currentRoutineSlug.value
+          r.slug !== currentRoutineSlug.value,
       );
 
       if (existingPublished) {
@@ -455,7 +461,7 @@ watch(
     debounceTimeout = setTimeout(async () => {
       try {
         const response = await apiClient.get(
-          `/routines/check_name_uniqueness/?name=${newName}`
+          `/routines/check_name_uniqueness/?name=${newName}`,
         );
         isNameUnique.value = response.data.is_unique;
       } catch (err) {
@@ -463,7 +469,7 @@ watch(
         isNameUnique.value = null; // Reset or handle error state
       }
     }, 500); // Debounce for 500ms
-  }
+  },
 );
 
 watch(
@@ -472,7 +478,7 @@ watch(
     if (validationErrors.value.department) {
       validationErrors.value.department = [];
     }
-  }
+  },
 );
 
 watch(
@@ -481,7 +487,7 @@ watch(
     if (validationErrors.value.batch) {
       validationErrors.value.batch = [];
     }
-  }
+  },
 );
 
 watch(
@@ -490,7 +496,7 @@ watch(
     if (validationErrors.value.year) {
       validationErrors.value.year = [];
     }
-  }
+  },
 );
 
 watch(
@@ -499,7 +505,7 @@ watch(
     if (validationErrors.value.semester) {
       validationErrors.value.semester = [];
     }
-  }
+  },
 );
 
 watch(
@@ -511,7 +517,7 @@ watch(
     if (newDate) {
       newRoutine.value.routine_year = new Date(newDate).getFullYear();
     }
-  }
+  },
 );
 
 watch(
@@ -520,7 +526,7 @@ watch(
     if (validationErrors.value.routine_year) {
       validationErrors.value.routine_year = [];
     }
-  }
+  },
 );
 
 const departments = ref([]);
@@ -567,7 +573,7 @@ const fetchRoutines = async () => {
           year: element.year.title,
           semester: element.semester.title,
           effective_from: element.effective_from, // Add this
-          routine_year: element.routine_year,     // Add this
+          routine_year: element.routine_year, // Add this
           status: element.status?.slug || "draft",
         });
       });
@@ -678,7 +684,14 @@ const createRoutine = async () => {
     }
   }
 
-  const data = newRoutine.value;
+  const data = { ...newRoutine.value };
+  if (data.effective_from instanceof Date) {
+    const year = data.effective_from.getFullYear();
+    const month = String(data.effective_from.getMonth() + 1).padStart(2, "0");
+    const day = String(data.effective_from.getDate()).padStart(2, "0");
+    data.effective_from = `${year}-${month}-${day}`;
+  }
+
   try {
     const response = await apiClient.post("/routines/", data);
     // Fetch the detailed routine data after creation
@@ -686,11 +699,11 @@ const createRoutine = async () => {
     // routineStore.setRoutineData(detailedRoutineResponse.data);
 
     const department = departments.value.find(
-      (d) => d.code === newRoutine.value.department
+      (d) => d.code === newRoutine.value.department,
     );
     const year = years.value.find((y) => y.code === newRoutine.value.year);
     const semester = semesters.value.find(
-      (s) => s.code === newRoutine.value.semester
+      (s) => s.code === newRoutine.value.semester,
     );
 
     const newRoutineData = {

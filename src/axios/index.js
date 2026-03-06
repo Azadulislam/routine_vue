@@ -1,9 +1,9 @@
-import axios from 'axios';
+import axios from "axios";
 
 const apiClient = axios.create({
-  baseURL: 'http://127.0.0.1:8100/api/',
+  baseURL: import.meta.env.VITE_API_URL,
   headers: {
-    'Content-type': 'application/json',
+    "Content-type": "application/json",
   },
 });
 
@@ -12,13 +12,13 @@ export const setupInterceptors = (app) => {
     (response) => response,
     (error) => {
       app.config.globalProperties.$toast.add({
-        severity: 'error',
-        summary: 'Error',
+        severity: "error",
+        summary: "Error",
         detail: error.message,
         life: 3000,
       });
       return Promise.reject(error);
-    }
+    },
   );
 };
 
