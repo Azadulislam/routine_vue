@@ -30,6 +30,11 @@ app.use(PrimeVue, {
 app.use(ToastService);
 app.use(ConfirmationService);
 
+// Initialize auth store BEFORE setting up interceptors
+import { useAuthStore } from './stores/auth';
+const authStore = useAuthStore();
+authStore.initializeAuth();
+
 setupInterceptors(app);
 
 app.mount("#app");
