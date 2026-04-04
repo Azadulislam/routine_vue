@@ -124,12 +124,12 @@
             type="text"
             class="w-full"
             :invalid="
-              (validationErrors.name && validationErrors.name.length > 0) ||
+              (validationErrors?.name && validationErrors.name.length > 0) ||
               isNameUnique === false
             "
           />
           <Message
-            v-if="validationErrors.name && validationErrors.name.length > 0"
+            v-if="validationErrors?.name && validationErrors.name.length > 0"
             severity="error"
             :closable="false"
             variant="simple"
@@ -164,13 +164,13 @@
             placeholder="Select a Department"
             class="w-full"
             :invalid="
-              validationErrors.department &&
+              validationErrors?.department &&
               validationErrors.department.length > 0
             "
           />
           <Message
             v-if="
-              validationErrors.department &&
+              validationErrors?.department &&
               validationErrors.department.length > 0
             "
             severity="error"
@@ -191,11 +191,11 @@
             placeholder="Select a Batch"
             class="w-full"
             :invalid="
-              validationErrors.batch && validationErrors.batch.length > 0
+              validationErrors?.batch && validationErrors.batch.length > 0
             "
           />
           <Message
-            v-if="validationErrors.batch && validationErrors.batch.length > 0"
+            v-if="validationErrors?.batch && validationErrors.batch.length > 0"
             severity="error"
             :closable="false"
             variant="simple"
@@ -213,10 +213,10 @@
             optionValue="code"
             placeholder="Select a Year"
             class="w-full"
-            :invalid="validationErrors.year && validationErrors.year.length > 0"
+            :invalid="validationErrors?.year && validationErrors.year.length > 0"
           />
           <Message
-            v-if="validationErrors.year && validationErrors.year.length > 0"
+            v-if="validationErrors?.year && validationErrors.year.length > 0"
             severity="error"
             :closable="false"
             variant="simple"
@@ -234,12 +234,12 @@
             placeholder="Select semester"
             class="w-full"
             :invalid="
-              validationErrors.semester && validationErrors.semester.length > 0
+              validationErrors?.semester && validationErrors.semester.length > 0
             "
           />
           <Message
             v-if="
-              validationErrors.semester && validationErrors.semester.length > 0
+              validationErrors?.semester && validationErrors.semester.length > 0
             "
             severity="error"
             :closable="false"
@@ -258,13 +258,13 @@
             placeholder="Select effective date"
             class="w-full"
             :invalid="
-              validationErrors.effective_from &&
+              validationErrors?.effective_from &&
               validationErrors.effective_from.length > 0
             "
           />
           <Message
             v-if="
-              validationErrors.effective_from &&
+              validationErrors?.effective_from &&
               validationErrors.effective_from.length > 0
             "
             severity="error"
@@ -284,13 +284,13 @@
             placeholder="Enter year"
             class="w-full"
             :invalid="
-              validationErrors.routine_year &&
+              validationErrors?.routine_year &&
               validationErrors.routine_year.length > 0
             "
           />
           <Message
             v-if="
-              validationErrors.routine_year &&
+              validationErrors?.routine_year &&
               validationErrors.routine_year.length > 0
             "
             severity="error"
@@ -595,19 +595,19 @@ const fetchFormData = async () => {
   try {
     const response = await apiClient.get("/data_cache/form_data/");
     departments.value = response.data.departments.map((d) => ({
-      name: d.department_name,
+      name: d.department_name || 'Unnamed Department',
       code: d.department_id,
     }));
     batches.value = response.data.batches.map((b) => ({
-      name: b.batch_name,
+      name: b.batch_name || 'Unnamed Batch',
       id: b.batch_id,
     }));
     years.value = response.data.years.map((y) => ({
-      name: y.title,
+      name: y.title || 'Unnamed Year',
       code: y.year_id,
     }));
     semesters.value = response.data.semesters.map((s) => ({
-      name: s.title,
+      name: s.title || 'Unnamed Semester',
       code: s.semester_id,
     }));
     console.log(semesters.value);

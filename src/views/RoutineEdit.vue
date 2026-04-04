@@ -991,19 +991,19 @@ const fetchFormData = async () => {
   try {
     const response = await apiClient.get("/data_cache/form_data/");
     departments.value = response.data.departments.map((d) => ({
-      name: d.department_name,
+      name: d.department_name || 'Unnamed Department',
       code: d.department_id,
     }));
     batches.value = response.data.batches.map((b) => ({
-      name: b.batch_name,
+      name: b.batch_name || 'Unnamed Batch',
       id: b.batch_id,
     }));
     years.value = response.data.years.map((y) => ({
-      name: y.title,
+      name: y.title || 'Unnamed Year',
       code: y.year_id,
     }));
     semesters.value = response.data.semesters.map((s) => ({
-      name: s.title,
+      name: s.title || 'Unnamed Semester',
       code: s.semester_id,
     }));
   } catch (error) {
