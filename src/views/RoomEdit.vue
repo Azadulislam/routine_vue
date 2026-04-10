@@ -1,14 +1,14 @@
 <template>
   <div class="container mx-auto py-4">
     <Toast />
-    <div class="bg-white dark:bg-gray-800 rounded-lg py-6 mb-6">
+    <div class="bg-white dark:bg-gray-800 rounded-lg mb-6">
       <div class="text-center mb-6">
         <div class="flex justify-between items-center mb-4 relative">
           <div class="flex-1">
             <h2
               class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-1"
             >
-              Ahsania Mission University of Science & Technology
+              {{ organizationName }}
             </h2>
             <h3
               class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2"
@@ -82,10 +82,7 @@
                   <td class="py-2 px-4 border border-gray-300 font-medium">
                     {{ dayData.day }}
                   </td>
-                  <template
-                    v-for="slot in dayData.slots"
-                    :key="slot.timeslot_id"
-                  >
+                  <template v-for="slot in dayData.slots" :key="slot.id">
                     <td
                       v-if="slot.type !== 'hidden'"
                       :colspan="slot.colspan || 1"
@@ -100,10 +97,14 @@
                       }"
                     >
                       <div v-if="slot.type === 'Available'">
-                        {{ slot.course?.course_code || slot.course }}<br />
-                        {{ slot.teacher?.teacher_code || slot.teacher }} <br />
+                        {{ slot.course?.course_code || slot.course?.code || ""
+                        }}<br />
+                        {{
+                          slot.teacher?.teacher_code || slot.teacher?.code || ""
+                        }}
+                        <br />
                         <template v-if="slot.room">
-                          Room - {{ slot.room?.room_number || slot.room }}
+                          Room - {{ slot.room?.room_number || "" }}
                         </template>
                         <span v-if="slot.note"><br />{{ slot.note }}</span>
                       </div>
@@ -252,6 +253,7 @@
 import { ref, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useRoutineStore } from "../stores/routine";
+import { useOrgStore } from "../stores/org";
 import Dialog from "primevue/dialog";
 import Select from "primevue/select";
 import Button from "primevue/button";
@@ -268,6 +270,7 @@ const loadingClassrooms = ref(false);
 const slotToEdit = ref(null);
 
 const routineStore = useRoutineStore();
+const orgStore = useOrgStore();
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
@@ -280,6 +283,13 @@ const departmentName = computed(() => {
   return routineData.value.department?.department_name || "Department Name";
 });
 
+const organizationName = computed(() => {
+  return (
+    routineStore.routineData?.organization?.name ||
+    "Ahsania Mission University of Science & Technology"
+  );
+});
+
 const routineSubtitle = computed(() => {
   if (!routineData.value) return "";
   const batchName = routineData.value.batch?.batch_name || "";
@@ -287,7 +297,7 @@ const routineSubtitle = computed(() => {
   const semesterTitle = routineData.value.semester?.code || "";
 
   if (batchName && yearTitle && semesterTitle) {
-    return `(${batchName}, ${yearTitle}, ${semesterTitle} Semister)`;
+    return `(${batchName}, ${yearTitle}, ${semesterTitle})`;
   }
   return "";
 });
@@ -378,8 +388,9 @@ const initializeRoutineData = () => {
         const course =
           routine.routine_data?.find(
             (r) =>
-              parseInt(r.time_slot) === parseInt(timeslot.id) &&
-              parseInt(r.day_of_week) === parseInt(day.id),
+              parseInt(r.timeslot?.id || r.time_slot) ===
+                parseInt(timeslot.id || timeslot.timeslot_id) &&
+              parseInt(r.day?.id || r.day_of_week) === parseInt(day.id),
           )?.course || null;
         return {
           slotIndex: timeslot.slot_name,
@@ -394,18 +405,20 @@ const initializeRoutineData = () => {
           teacher:
             routine.routine_data?.find(
               (r) =>
-                parseInt(r.time_slot) === parseInt(timeslot.id) &&
-                parseInt(r.day_of_week) === parseInt(day.id),
+                parseInt(r.timeslot?.id || r.time_slot) ===
+                  parseInt(timeslot.id || timeslot.timeslot_id) &&
+                parseInt(r.day?.id || r.day_of_week) === parseInt(day.id),
             )?.teacher || null,
           room:
             routine.routine_data?.find(
               (r) =>
-                parseInt(r.time_slot) === parseInt(timeslot.id) &&
-                parseInt(r.day_of_week) === parseInt(day.id),
+                parseInt(r.timeslot?.id || r.time_slot) ===
+                  parseInt(timeslot.id || timeslot.timeslot_id) &&
+                parseInt(r.day?.id || r.day_of_week) === parseInt(day.id),
             )?.room || null,
           colspan: parseInt(course?.credit_hours || 1),
           edit: course !== null,
-          id: timeslot.id,
+          id: timeslot.id || timeslot.timeslot_id,
           start_time: timeslot.start_time,
           end_time: timeslot.end_time,
         };

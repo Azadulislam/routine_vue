@@ -1,14 +1,14 @@
 <template>
   <div class="container mx-auto py-4">
     <Toast />
-    <div class="bg-white dark:bg-gray-800 rounded-lg py-6 mb-6">
+    <div class="bg-white dark:bg-gray-800 rounded-lg mb-6">
       <div class="text-center mb-6">
         <div class="flex justify-between items-center mb-4 relative">
           <div class="flex-1">
             <h2
               class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-1"
             >
-              Ahsania Mission University of Science & Technology
+              {{ organizationName }}
             </h2>
             <h3
               class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2"
@@ -105,10 +105,14 @@
                       }"
                     >
                       <div v-if="slot.type === 'Available'">
-                        {{ slot.course?.course_code || slot.course }}<br />
-                        {{ slot.teacher?.teacher_code || slot.teacher }} <br />
+                        {{ slot.course?.course_code || slot.course?.code || ""
+                        }}<br />
+                        {{
+                          slot.teacher?.teacher_code || slot.teacher?.code || ""
+                        }}
+                        <br />
                         <template v-if="slot.room">
-                          Room - {{ slot.room?.room_number || slot.room }}
+                          Room - {{ slot.room?.room_number || "" }}
                         </template>
                         <span v-if="slot.note"><br />{{ slot.note }}</span>
                       </div>
@@ -126,7 +130,7 @@
                         @click="
                           (slot.type === 'Available' ||
                             slot.type === 'empty') &&
-                            openEditModal(dayData.id, slot.id)
+                          openEditModal(dayData.id, slot.id)
                         "
                         class="pi pi-pencil absolute top-1 right-1 text-gray-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity duration-200"
                         v-if="
@@ -424,6 +428,7 @@
 import { ref, onMounted, watch, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useRoutineStore } from "../stores/routine";
+import { useOrgStore } from "../stores/org";
 import Dialog from "primevue/dialog";
 import Select from "primevue/select";
 import Button from "primevue/button";
@@ -447,7 +452,9 @@ const editedRoutineInfo = ref({
 const currentDayIndex = ref(null);
 const currentTimeslotId = ref(null);
 
-const routineStore = useRoutineStore(); // Initialize the store
+const routineStore = useRoutineStore();
+// Initialize the store
+const orgStore = useOrgStore();
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
@@ -476,6 +483,13 @@ const departmentName = computed(() => {
   return routineData.value.department?.department_name || "Department Name";
 });
 
+const organizationName = computed(() => {
+  return (
+    routineStore.routineData?.organization?.name ||
+    "Ahsania Mission University of Science & Technology"
+  );
+});
+
 const routineSubtitle = computed(() => {
   if (!routineData.value) return "";
   const batchName = routineData.value.batch?.batch_name || "";
@@ -483,7 +497,7 @@ const routineSubtitle = computed(() => {
   const semesterTitle = routineData.value.semester?.code || "";
 
   if (batchName && yearTitle && semesterTitle) {
-    return `(${batchName}, ${yearTitle}, ${semesterTitle} Semister)`;
+    return `(${batchName}, ${yearTitle}, ${semesterTitle})`;
   }
   return "";
 });
@@ -567,9 +581,10 @@ const initializeRoutineData = () => {
         const routineEntry =
           routine.routine_data?.find(
             (r) =>
-              parseInt(r.time_slot) === parseInt(timeslot.id) &&
-              parseInt(r.day_of_week) === parseInt(day.id) &&
-              parseInt(r.status?.slug) != "hidden-routine_data"
+              parseInt(r.timeslot?.id || r.time_slot) ===
+                parseInt(timeslot.id || timeslot.timeslot_id) &&
+              parseInt(r.day?.id || r.day_of_week) === parseInt(day.id) &&
+              parseInt(r.status?.slug) != "hidden-routine_data",
           ) || null;
         const course = routineEntry?.course || null;
         return {
@@ -587,7 +602,7 @@ const initializeRoutineData = () => {
           room: routineEntry?.room || null,
           status: routineEntry?.status || null,
           colspan: parseInt(course?.credit_hours || 1),
-          id: timeslot.id, // Assign timeslot index as id
+          id: timeslot.id || timeslot.timeslot_id, // Assign timeslot index as id
           start_time: timeslot.start_time,
           end_time: timeslot.end_time,
         };
@@ -636,11 +651,11 @@ const getCourse = async () => {
           semester: routine.semester.slug,
           timeslot: currentTimeslotId.value,
           day_of_week: currentDayIndex.value,
-        }
+        },
       );
       courses.value = response.data.map((course) => ({
         name: `${course.code} - ${course.name} - ${parseInt(
-          course.credit_hours || 1
+          course.credit_hours || 1,
         )}`,
         code: course.id,
         id: course.code,
@@ -702,7 +717,7 @@ watch(
         }
       }
     }
-  }
+  },
 );
 
 watch(
@@ -711,7 +726,7 @@ watch(
     if (newDate) {
       editedRoutineInfo.value.routine_year = new Date(newDate).getFullYear();
     }
-  }
+  },
 );
 
 const openEditModal = async (dayId, timeslotId) => {
@@ -823,7 +838,7 @@ const saveEditedSlot = async () => {
     return;
   }
   const dayData = routineData.value.days.find(
-    (day) => day.id === currentDayIndex.value
+    (day) => day.id === currentDayIndex.value,
   );
   const slot = dayData.slots.find((s) => s.id === currentTimeslotId.value);
   console.log(slot);
@@ -834,7 +849,7 @@ const saveEditedSlot = async () => {
   }
 
   const selectedCourse = courses.value.find(
-    (c) => c.code === editedSlot.value.course
+    (c) => c.code === editedSlot.value.course,
   );
   const currentSlotIndex = dayData.slots.indexOf(slot);
 
@@ -991,19 +1006,19 @@ const fetchFormData = async () => {
   try {
     const response = await apiClient.get("/data_cache/form_data/");
     departments.value = response.data.departments.map((d) => ({
-      name: d.department_name || 'Unnamed Department',
+      name: d.department_name || "Unnamed Department",
       code: d.department_id,
     }));
     batches.value = response.data.batches.map((b) => ({
-      name: b.batch_name || 'Unnamed Batch',
+      name: b.batch_name || "Unnamed Batch",
       id: b.batch_id,
     }));
     years.value = response.data.years.map((y) => ({
-      name: y.title || 'Unnamed Year',
+      name: y.title || "Unnamed Year",
       code: y.year_id,
     }));
     semesters.value = response.data.semesters.map((s) => ({
-      name: s.title || 'Unnamed Semester',
+      name: s.title || "Unnamed Semester",
       code: s.semester_id,
     }));
   } catch (error) {
@@ -1040,7 +1055,7 @@ const openRoutineInfoModal = async () => {
   isRoutineInfoModalVisible.value = true;
   console.log(
     "isRoutineInfoModalVisible set to:",
-    isRoutineInfoModalVisible.value
+    isRoutineInfoModalVisible.value,
   ); // Added for debugging
 };
 

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { useOrgStore } from '../stores/org';
 
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -7,9 +8,19 @@ const apiClient = axios.create({
   },
 });
 
-// Request interceptor to add auth token
+// Request interceptor to add auth token and organization ID
 apiClient.interceptors.request.use(
   (config) => {
+    // Inject organization ID from store if available
+    try {
+      const orgStore = useOrgStore();
+      if (orgStore.currentOrgId) {
+        config.headers['X-Organization-ID'] = orgStore.currentOrgId;
+      }
+    } catch (e) {
+      // Pinia might not be initialized yet in some cases
+    }
+
     // Always set Authorization header from defaults if available
     const authHeader = apiClient.defaults.headers.common['Authorization'];
     if (authHeader && !config.headers.Authorization) {
@@ -22,7 +33,7 @@ apiClient.interceptors.request.use(
   }
 );
 
-// Response interceptor to handle 401 errors
+// Response interceptor to handle 401 and 403 errors
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -36,6 +47,13 @@ apiClient.interceptors.response.use(
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }
+    }
+
+    if (error.response?.status === 403) {
+      // Handle permission denied (similar to routine_admin_vue)
+      window.dispatchEvent(new CustomEvent('permission-denied', {
+        detail: { url: error.config?.url }
+      }));
     }
 
     // Show error toast if available

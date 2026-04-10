@@ -1,13 +1,13 @@
 <template>
   <div class="container mx-auto py-4">
-    <div class="bg-white dark:bg-gray-800 rounded-lg py-6 mb-6">
+    <div class="bg-white dark:bg-gray-800 rounded-lg mb-6">
       <div class="text-center mb-6">
         <div class="flex justify-between items-center mb-4 relative">
           <div class="flex-1">
             <h2
               class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-1"
             >
-              Ahsania Mission University of Science & Technology
+              {{ organizationName }}
             </h2>
             <h3
               class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2"
@@ -17,7 +17,9 @@
                 "Department of Computer Science and Engineering"
               }}
             </h3>
-            <p class="text-gray-600 dark:text-gray-400">Class Routine {{ semesterCodeRoutineYear }} {{ routineSubtitle }}</p>
+            <p class="text-gray-600 dark:text-gray-400">
+              Class Routine {{ semesterCodeRoutineYear }} {{ routineSubtitle }}
+            </p>
             <p class="text-gray-500 dark:text-gray-500 text-sm">
               {{ effectiveDate }}
             </p>
@@ -40,7 +42,7 @@
               label="Print"
               class="p-button-secondary"
               @click="generatePdf(routine.slug)"
-            />    
+            />
           </div>
         </div>
       </div>
@@ -87,10 +89,7 @@
                   <td class="py-2 px-4 border border-gray-300 font-medium">
                     {{ dayData.day }}
                   </td>
-                  <template
-                    v-for="slot in dayData.slots"
-                    :key="slot.timeslot_id"
-                  >
+                  <template v-for="slot in dayData.slots" :key="slot.id">
                     <td
                       v-if="slot.type !== 'hidden'"
                       :colspan="slot.colspan || 1"
@@ -105,8 +104,7 @@
                       <div v-if="slot.type === 'Available'">
                         {{ slot.course?.course_code || slot.course?.code || ""
                         }}<br />
-                        {{ slot.teacher?.first_name }}
-                        {{ slot.teacher?.last_name }}
+                        {{ slot.teacher?.teacher_code || slot.teacher?.code || "" }}
                         <br />
                         <template v-if="slot.room">
                           Room - {{ slot.room?.room_number || "" }}
@@ -190,21 +188,25 @@
 <script setup>
 import { ref, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useRoutineStore } from "../stores/routine";
+import { useOrgStore } from "../stores/org";
 import Button from "primevue/button";
 import apiClient from "../axios";
 
 const route = useRoute();
 const router = useRouter();
+const routineStore = useRoutineStore();
+const orgStore = useOrgStore();
 const routineSlug = route.params.slug;
 const filterType = route.query.teacher
   ? "teacher"
   : route.query.department
-  ? "department"
-  : route.query.classroom
-  ? "classroom"
-  : route.query.batch
-  ? "batch"
-  : null;
+    ? "department"
+    : route.query.classroom
+      ? "classroom"
+      : route.query.batch
+        ? "batch"
+        : null;
 const filterValue =
   route.query.teacher ||
   route.query.department ||
@@ -304,8 +306,9 @@ const initializeRoutineData = () => {
       const daySlots = timeslots.value.map((timeslot, timeslotIndex) => {
         const entry = apiData.routine_data?.find(
           (r) =>
-            parseInt(r.time_slot) === parseInt(timeslot.id) &&
-            parseInt(r.day_of_week) === parseInt(day.id)
+            parseInt(r.timeslot?.id || r.time_slot) ===
+              parseInt(timeslot.id || timeslot.timeslot_id) &&
+            parseInt(r.day?.id || r.day_of_week) === parseInt(day.id),
         );
         const course = entry?.course || null;
         return {
@@ -313,16 +316,16 @@ const initializeRoutineData = () => {
           type: entry
             ? "Available"
             : timeslot.status === "Break"
-            ? timeslot.slot_name.includes("Lunch")
-              ? "lunch"
-              : "break"
-            : "empty",
+              ? timeslot.slot_name.includes("Lunch")
+                ? "lunch"
+                : "break"
+              : "empty",
           content: timeslot.status === "Break" ? timeslot.slot_name : "",
           course: course,
           teacher: entry?.teacher || null,
           room: entry?.room || null,
           colspan: parseInt(course?.credit_hours || 1),
-          id: timeslot.id,
+          id: timeslot.id || timeslot.timeslot_id,
           start_time: timeslot.start_time,
           end_time: timeslot.end_time,
         };
@@ -352,13 +355,13 @@ const initializeRoutineData = () => {
 const fetchStaticData = async () => {
   try {
     const [daysResponse, timeslotsResponse] = await Promise.all([
-      apiClient.get('/routines/days/'),
-      apiClient.get('/routines/timeslots/')
+      apiClient.get("/routines/days/"),
+      apiClient.get("/routines/timeslots/"),
     ]);
     days.value = daysResponse.data;
     timeslots.value = timeslotsResponse.data;
   } catch (error) {
-    console.error('Error fetching static data:', error);
+    console.error("Error fetching static data:", error);
   }
 };
 
@@ -369,6 +372,7 @@ const fetchRoutine = async () => {
     if (routineSlug) {
       const response = await apiClient.get(`/routines/${routineSlug}/`);
       routine.value = response.data;
+      routineStore.setRoutineData(response.data);
       initializeRoutineData();
       return;
     }
@@ -381,7 +385,7 @@ const fetchRoutine = async () => {
     }
 
     const response = await apiClient.get(
-      `/routine-data/filtered/?${filterType}=${filterValue}`
+      `/routine-data/filtered/?${filterType}=${filterValue}`,
     );
     const routineDataList = response.data;
 
@@ -397,6 +401,7 @@ const fetchRoutine = async () => {
       ...firstRoutineData.routine,
       routine_data: routineDataList,
     };
+    routineStore.setRoutineData(routine.value);
     initializeRoutineData();
   } catch (error) {
     console.error("Error fetching routine:", error);
@@ -405,34 +410,41 @@ const fetchRoutine = async () => {
   }
 };
 
+const organizationName = computed(() => {
+  return (
+    routineStore.routineData?.organization?.name ||
+    "Ahsania Mission University of Science & Technology"
+  );
+});
+
 const routineSubtitle = computed(() => {
-  if (!routineData.value) return '';
-  const batchName = routineData.value.batch?.batch_name || '';
-  const yearTitle = routineData.value.year?.title || '';
-  const semesterTitle = routineData.value.semester?.code || '';
-  
+  if (!routineData.value) return "";
+  const batchName = routineData.value.batch?.batch_name || "";
+  const yearTitle = routineData.value.year?.title || "";
+  const semesterTitle = routineData.value.semester?.code || "";
+
   if (batchName && yearTitle && semesterTitle) {
-    return `(${batchName}, ${yearTitle}, ${semesterTitle} Semister)`;
+    return `(${batchName}, ${yearTitle}, ${semesterTitle})`;
   }
-  return '';
+  return "";
 });
 
 const semesterCodeRoutineYear = computed(() => {
-  if (!routine.value) return 'Fall-2025';
-  const semesterCode = routine.value.semester?.title || '';
-  const routineYear = routine.value.routine_year || '';
-  
+  if (!routine.value) return "Fall-2025";
+  const semesterCode = routine.value.semester?.title || "";
+  const routineYear = routine.value.routine_year || "";
+
   if (semesterCode && routineYear) {
     return `${semesterCode}-${routineYear}`;
   }
-  return 'Fall-2025'; // Fallback to original if data not available
+  return "Fall-2025"; // Fallback to original if data not available
 });
 
 const effectiveDate = computed(() => {
   if (routine.value?.effective_from) {
     return `(Effective from ${routine.value.effective_from})`;
   }
-  return '';
+  return "";
 });
 
 const editRoutine = (slug) => {
@@ -446,18 +458,19 @@ const editRoom = (slug) => {
 const generatePdf = async (slug) => {
   try {
     const response = await apiClient.get(`/routines/${slug}/generate_pdf/`, {
-      responseType: 'blob', // Important for handling binary data like PDF
+      responseType: "blob", // Important for handling binary data like PDF
     });
 
     // Create a blob URL for the PDF
-    const fileURL = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
-    
+    const fileURL = window.URL.createObjectURL(
+      new Blob([response.data], { type: "application/pdf" }),
+    );
+
     // Open the PDF in a new tab
-    window.open(fileURL, '_blank');
+    window.open(fileURL, "_blank");
 
     // Clean up the blob URL after a short delay
     setTimeout(() => window.URL.revokeObjectURL(fileURL), 100);
-
   } catch (error) {
     console.error("Error generating PDF:", error);
     // Optionally, show a toast message to the user
