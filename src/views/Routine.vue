@@ -4,7 +4,7 @@
       <h1 class="text-3xl font-bold mb-4 text-gray-900 dark:text-blue-800">
         Routine Page
       </h1>
-      <div class="mt-4">
+      <div class="mt-4 flex gap-2">
         <Button
           label="Create New Routine"
           icon="pi pi-plus"
@@ -213,7 +213,9 @@
             optionValue="code"
             placeholder="Select a Year"
             class="w-full"
-            :invalid="validationErrors?.year && validationErrors.year.length > 0"
+            :invalid="
+              validationErrors?.year && validationErrors.year.length > 0
+            "
           />
           <Message
             v-if="validationErrors?.year && validationErrors.year.length > 0"
@@ -322,7 +324,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from "vue";
+import { ref, onMounted, watch, computed } from "vue";
 import apiClient from "../axios";
 import Button from "primevue/button";
 import Drawer from "primevue/drawer";
@@ -595,21 +597,22 @@ const fetchFormData = async () => {
   try {
     const response = await apiClient.get("/data_cache/form_data/");
     departments.value = response.data.departments.map((d) => ({
-      name: d.department_name || 'Unnamed Department',
+      name: d.department_name || "Unnamed Department",
       code: d.department_id,
     }));
     batches.value = response.data.batches.map((b) => ({
-      name: b.batch_name || 'Unnamed Batch',
+      name: b.batch_name || "Unnamed Batch",
       id: b.batch_id,
     }));
     years.value = response.data.years.map((y) => ({
-      name: y.title || 'Unnamed Year',
+      name: y.title || "Unnamed Year",
       code: y.year_id,
     }));
     semesters.value = response.data.semesters.map((s) => ({
-      name: s.title || 'Unnamed Semester',
+      name: s.title || "Unnamed Semester",
       code: s.semester_id,
     }));
+    enableImageProcessing.value = response.data.enable_image_processing ?? true;
     console.log(semesters.value);
   } catch (error) {
     console.error("Error fetching form data:", error);
@@ -716,6 +719,34 @@ const createRoutine = async () => {
     routines.value.push(newRoutineData);
 
     closeNewRoutineModal();
+    const createdRoutineSlug = response.data.slug || response.data.id;
+
+    // If there's extracted data, save it
+    if (extractedData.value.length > 0) {
+      for (const entry of extractedData.value) {
+        // Only save if we have the necessary IDs (either matched or manually entered)
+        if (
+          entry.day_id &&
+          entry.timeslot_id &&
+          entry.course_id &&
+          entry.teacher_slug
+        ) {
+          try {
+            await apiClient.post("/routine-data/", {
+              routine: createdRoutineSlug,
+              day_of_week: entry.day_id,
+              time_slot: entry.timeslot_id,
+              course: entry.course_id,
+              teacher: entry.teacher_slug,
+            });
+          } catch (rdErr) {
+            console.error("Failed to save routine data entry:", rdErr, entry);
+            // Optionally show a toast for failed entries
+          }
+        }
+      }
+    }
+
     if (response.data && (response.data.slug || response.data.id)) {
       editRoutine(response.data.slug || response.data.id);
     }
@@ -780,6 +811,7 @@ const deleteRoutine = (id) => {
 };
 
 onMounted(() => {
+  routineStore.fetchAppSettings();
   routineStore.fetchAllStatus();
   fetchRoutines();
   formatDepartments();

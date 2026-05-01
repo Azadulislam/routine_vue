@@ -6,9 +6,23 @@ import { all } from "axios";
 export const useRoutineStore = defineStore("routine", () => {
   const routineData = ref([]);
   const allStatus = ref([]);
+  const appSettings = ref({});
 
   function setRoutineData(data) {
     routineData.value = data;
+  }
+
+  async function fetchAppSettings() {
+    try {
+      const response = await apiClient.get("/app-settings/");
+      const settingsMap = {};
+      response.data.forEach((setting) => {
+        settingsMap[setting.key] = setting.value;
+      });
+      appSettings.value = settingsMap;
+    } catch (err) {
+      console.error("Failed to fetch app settings:", err);
+    }
   }
 
   async function fetchAllStatus() {
@@ -43,8 +57,10 @@ export const useRoutineStore = defineStore("routine", () => {
     routineData,
     setRoutineData,
     allStatus,
+    appSettings,
     statusOptions,
     fetchAllStatus,
+    fetchAppSettings,
     getStatusBySlug,
     getStatusByTitle,
     filterStatusByType,

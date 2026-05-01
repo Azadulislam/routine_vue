@@ -24,6 +24,13 @@
           </div>
           <div class="flex gap-2 absolute right-0">
             <Button
+              v-if="routineStore.appSettings.enable_image_processing"
+              icon="pi pi-file-pdf"
+              label="Add from PDF"
+              class="p-button-primary"
+              @click="openUploadDrawer"
+            />
+            <Button
               icon="pi pi-cog"
               label="Edit Routine Info"
               class="p-button-secondary"
@@ -87,10 +94,7 @@
                   <td class="py-2 px-4 border border-gray-300 font-medium">
                     {{ dayData.day }}
                   </td>
-                  <template
-                    v-for="slot in dayData.slots"
-                    :key="slot.timeslot_id"
-                  >
+                  <template v-for="slot in dayData.slots" :key="slot.id">
                     <td
                       v-if="slot.type !== 'hidden'"
                       :colspan="slot.colspan || 1"
@@ -102,9 +106,24 @@
                         'relative group':
                           slot.type === 'Available' || slot.type === 'empty',
                         'py-2 px-4 border border-gray-300': true,
+                        'hover:bg-gray-50 dark:hover:bg-gray-700':
+                          slot.type === 'Available' || slot.type === 'empty',
                       }"
+                      @dragover="
+                        (slot.type === 'Available' || slot.type === 'empty') &&
+                        onDragOver($event)
+                      "
+                      @drop="
+                        (slot.type === 'Available' || slot.type === 'empty') &&
+                        onDrop($event, dayData.id, slot.id)
+                      "
                     >
-                      <div v-if="slot.type === 'Available'">
+                      <div
+                        v-if="slot.type === 'Available'"
+                        draggable="true"
+                        @dragstart="onDragStart($event, dayData.id, slot.id)"
+                        class="cursor-move"
+                      >
                         {{ slot.course?.course_code || slot.course?.code || ""
                         }}<br />
                         {{
@@ -123,7 +142,10 @@
                       >
                         {{ slot.content }}
                       </div>
-                      <div v-else-if="slot.type === 'empty'">
+                      <div
+                        v-else-if="slot.type === 'empty'"
+                        class="h-full w-full min-h-[40px]"
+                      >
                         <!-- Empty slot content -->
                       </div>
                       <i
@@ -286,6 +308,21 @@
           teacherError
         }}</Message>
       </div>
+      <div class="field mb-4">
+        <label for="slot_count" class="font-bold block mb-2"
+          >Number of Slots</label
+        >
+        <InputText
+          id="slot_count"
+          v-model="editedSlot.slot_count"
+          type="number"
+          class="w-full"
+          min="1"
+        />
+        <small class="text-gray-500"
+          >Enter the number of slots this class will span (rowspan).</small
+        >
+      </div>
       <!-- New general error message -->
       <Message v-if="generalError" severity="error" variant="simple">{{
         generalError
@@ -422,6 +459,126 @@
       <Button label="Save" icon="pi pi-check" @click="saveRoutineInfo" />
     </template>
   </Dialog>
+
+  <!-- Upload Routine Drawer -->
+  <Drawer
+    v-if="routineStore.appSettings.enable_image_processing"
+    v-model:visible="isUploadDrawerVisible"
+    header="Upload Routine Image/PDF"
+    position="right"
+    :modal="true"
+    :style="{ width: '30vw' }"
+    class="!w-full md:!w-80 lg:!w-[30rem]"
+  >
+    <div class="p-fluid">
+      <div class="field mb-4">
+        <label class="font-bold block mb-2">Select File (Image or PDF)</label>
+        <FileUpload
+          mode="basic"
+          name="file"
+          accept="image/*,application/pdf"
+          :maxFileSize="5000000"
+          @select="onFileSelect"
+          class="w-full"
+        />
+      </div>
+      <div class="flex justify-end mt-4">
+        <Button
+          label="Process File"
+          icon="pi pi-cog"
+          @click="processFile"
+          :loading="isProcessing"
+          :disabled="!uploadFile"
+        />
+      </div>
+      <div v-if="isProcessing" class="mt-4">
+        <ProgressBar mode="indeterminate" style="height: 6px"></ProgressBar>
+        <p class="text-sm text-center mt-2 text-gray-600 dark:text-gray-400">
+          Processing routine... this may take a moment.
+        </p>
+      </div>
+
+      <!-- Drafts List -->
+      <div v-if="processedDrafts.length > 0" class="mt-8">
+        <h3 class="text-lg font-bold mb-4 border-b pb-2">Processed Drafts</h3>
+        <div class="space-y-3">
+          <div
+            v-for="(draft, index) in processedDrafts"
+            :key="draft.id"
+            class="p-3 border rounded-lg bg-gray-50 dark:bg-gray-800 flex justify-between items-center"
+          >
+            <div class="flex-1 min-w-0 mr-4">
+              <p class="font-medium truncate text-gray-900 dark:text-gray-100">
+                {{ draft.name }}
+              </p>
+              <p class="text-xs text-gray-500">
+                {{ new Date(draft.timestamp).toLocaleString() }}
+              </p>
+              <span
+                class="inline-block px-2 py-0.5 text-[10px] font-bold bg-yellow-100 text-yellow-800 rounded uppercase mt-1"
+              >
+                {{ draft.status }}
+              </span>
+            </div>
+            <div class="flex gap-2">
+              <Button
+                icon="pi pi-eye"
+                class="p-button-rounded p-button-text p-button-sm"
+                title="Preview"
+                @click="previewDraft(draft)"
+              />
+              <Button
+                icon="pi pi-trash"
+                class="p-button-rounded p-button-text p-button-danger p-button-sm"
+                title="Delete"
+                @click="deleteDraft(index)"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </Drawer>
+
+  <!-- Processed Routine Preview Modal -->
+  <Dialog
+    v-model:visible="showProcessedRoutine"
+    modal
+    header="Processed Routine Preview"
+    :style="{ width: '90vw', height: '90vh' }"
+    :maximizable="true"
+    @hide="closeProcessedRoutineModal"
+  >
+    <RoutineDisplay
+      v-if="processedRoutine"
+      :routine-data="processedRoutine"
+      :timeslots="processedTimeslots"
+      :courses="processedCourses"
+      :teachers="processedTeachers"
+      :organization-name="organizationName"
+      :show-details="true"
+      :allow-editing="true"
+      :allow-drag-and-drop="true"
+      @drop="onProcessedRoutineDrop"
+      @edit-slot="onProcessedRoutineEdit"
+      @delete-slot="onProcessedRoutineDelete"
+    />
+    <template #footer>
+      <Button
+        label="Cancel"
+        icon="pi pi-times"
+        class="p-button-text"
+        @click="closeProcessedRoutineModal"
+      />
+      <Button
+        label="Approve & Apply"
+        icon="pi pi-check"
+        class="p-button-success"
+        @click="approveProcessedRoutine"
+        :loading="isProcessing"
+      />
+    </template>
+  </Dialog>
 </template>
 
 <script setup>
@@ -434,8 +591,13 @@ import Select from "primevue/select";
 import Button from "primevue/button";
 import Message from "primevue/message";
 import Toast from "primevue/toast";
-import DatePicker from "primevue/datepicker"; // Add this import
-import InputText from "primevue/inputtext"; // Add this import
+import DatePicker from "primevue/datepicker";
+import InputText from "primevue/inputtext";
+import Drawer from "primevue/drawer";
+import ProgressBar from "primevue/progressbar";
+import FileUpload from "primevue/fileupload";
+import RoutineDisplay from "../components/RoutineDisplay.vue";
+import { useRoutineTable } from "../composables/useRoutineTable";
 import { useToast } from "primevue/usetoast";
 import apiClient from "../axios";
 
@@ -451,6 +613,7 @@ const editedRoutineInfo = ref({
 });
 const currentDayIndex = ref(null);
 const currentTimeslotId = ref(null);
+const isEditingProcessedRoutine = ref(false);
 
 const routineStore = useRoutineStore();
 // Initialize the store
@@ -470,6 +633,45 @@ const semesterError = ref(null);
 const effectiveFromError = ref(null);
 const routineYearError = ref(null);
 const routineData = ref([]);
+
+// File Upload and Processing State
+const isUploadDrawerVisible = ref(false);
+const isProcessing = ref(false);
+const uploadFile = ref(null);
+const showProcessedRoutine = ref(false);
+const processedRoutineData = ref(null);
+const processedTimeslots = ref([]);
+const processedDrafts = ref([]);
+
+const saveDraftsToStorage = () => {
+  localStorage.setItem("routine_drafts", JSON.stringify(processedDrafts.value));
+};
+
+const loadDraftsFromStorage = () => {
+  const drafts = localStorage.getItem("routine_drafts");
+  if (drafts) {
+    processedDrafts.value = JSON.parse(drafts);
+  }
+};
+
+const deleteDraft = (index) => {
+  processedDrafts.value.splice(index, 1);
+  saveDraftsToStorage();
+  toast.add({
+    severity: "info",
+    summary: "Deleted",
+    detail: "Draft removed from cache.",
+    life: 3000,
+  });
+};
+
+const {
+  routineData: processedRoutine,
+  routineCourses: processedCourses,
+  routineTeachers: processedTeachers,
+  initializeRoutine: initProcessedRoutine,
+  populateRoutineFromExtractedData,
+} = useRoutineTable();
 
 const routineCourses = ref([]);
 const routineTeachers = ref([]);
@@ -699,20 +901,25 @@ watch(
     }
     if (newCourseId) {
       const selectedCourse = courses.value.find((c) => c.code === newCourseId);
-      if (selectedCourse && selectedCourse.teachers) {
-        teachers.value = selectedCourse.teachers.map((t) => ({
-          name: `${t.first_name} ${t.last_name}`,
-          code: t.slug,
-          slug: t.code,
-          teacher_code: t.code,
-          status: t.status,
-          availability: t.availability,
-          disabled: t.availability !== "Available",
-        }));
+      if (selectedCourse) {
+        if (editedSlot.value) {
+          editedSlot.value.slot_count = selectedCourse.credit_hours || 1;
+        }
+        if (selectedCourse.teachers) {
+          teachers.value = selectedCourse.teachers.map((t) => ({
+            name: `${t.first_name} ${t.last_name}`,
+            code: t.slug,
+            slug: t.code,
+            teacher_code: t.code,
+            status: t.status,
+            availability: t.availability,
+            disabled: t.availability !== "Available",
+          }));
 
-        if (teachers.value.length === 1) {
-          if (editedSlot.value) {
-            editedSlot.value.teacher = teachers.value[0].code;
+          if (teachers.value.length === 1) {
+            if (editedSlot.value) {
+              editedSlot.value.teacher = teachers.value[0].code;
+            }
           }
         }
       }
@@ -743,6 +950,7 @@ const openEditModal = async (dayId, timeslotId) => {
   editedSlot.value = {
     course: slotToEdit.value.course?.id || slotToEdit.value.course,
     teacher: slotToEdit.value.teacher?.slug || slotToEdit.value.teacher,
+    slot_count: slotToEdit.value.colspan || 1,
   };
   isEditModalVisible.value = true;
 };
@@ -852,30 +1060,102 @@ const saveEditedSlot = async () => {
     (c) => c.code === editedSlot.value.course,
   );
   const currentSlotIndex = dayData.slots.indexOf(slot);
+  const effectiveSlotCount = parseInt(editedSlot.value.slot_count || 1);
 
-  if (selectedCourse && selectedCourse.credit_hours > 1) {
+  if (effectiveSlotCount > 1) {
     const originalColspan = slot.colspan || 1;
     let availableSlots = 0;
-    for (let i = 1; i <= selectedCourse.credit_hours; i++) {
+    for (let i = 1; i < effectiveSlotCount; i++) {
       const nextSlotIndex = currentSlotIndex + i;
       if (nextSlotIndex >= dayData.slots.length) {
-        generalError.value = `Course with ${selectedCourse.credit_hours} credit hours exceeds the available time slots.`;
+        generalError.value = `Course with ${effectiveSlotCount} slots exceeds the available time slots.`;
         return;
       }
 
       const nextSlot = dayData.slots[nextSlotIndex];
       if (nextSlot && nextSlot.type !== "break" && nextSlot.type !== "lunch") {
         if (nextSlot.course && nextSlot.course.id !== slot.course?.id) {
-          generalError.value = `Next time slot is booked. Cannot save course with ${selectedCourse.credit_hours} credit hours.`;
+          generalError.value = `Next time slot is booked. Cannot save course with ${effectiveSlotCount} slots.`;
           return;
         }
         availableSlots++;
       }
     }
-    if (availableSlots < selectedCourse.credit_hours - 1) {
-      generalError.value = `Not enough available slots for course with ${selectedCourse.credit_hours} credit hours.`;
+    if (availableSlots < effectiveSlotCount - 1) {
+      generalError.value = `Not enough available slots for course with ${effectiveSlotCount} slots.`;
       return;
     }
+  }
+
+  if (isEditingProcessedRoutine.value) {
+    // Handle local preview edit
+    const selectedCourseData = courses.value.find(
+      (c) => c.code === editedSlot.value.course,
+    );
+    const selectedTeacherData = teachers.value.find(
+      (t) => t.code === editedSlot.value.teacher,
+    );
+
+    // Update UI structure
+    slot.course = {
+      id: selectedCourseData.code,
+      code: selectedCourseData.id,
+      course_code: selectedCourseData.id,
+      name: selectedCourseData.name.split(" - ")[1],
+      credit_hours: effectiveSlotCount,
+    };
+    slot.teacher = {
+      slug: selectedTeacherData.code,
+      code: selectedTeacherData.slug,
+      teacher_code: selectedTeacherData.slug,
+      name: selectedTeacherData.name,
+    };
+    slot.type = "Available";
+    slot.colspan = effectiveSlotCount;
+
+    slotColspan(dayData.slots);
+
+    // Update raw data structure
+    const dayName = dayData.day;
+    if (!processedRoutineData.value.routine_data[dayName]) {
+      processedRoutineData.value.routine_data[dayName] = [];
+    }
+
+    const timeslotIdx = processedTimeslots.value.findIndex(
+      (ts) => (ts.id || ts.timeslot_id) === slot.id,
+    );
+    const existingEntryIdx = processedRoutineData.value.routine_data[
+      dayName
+    ].findIndex((e) => e.slot === timeslotIdx);
+
+    const newEntry = {
+      slot: timeslotIdx,
+      course: selectedCourseData.id,
+      teacher: selectedTeacherData.slug,
+      slot_count: effectiveSlotCount,
+    };
+
+    if (existingEntryIdx !== -1) {
+      processedRoutineData.value.routine_data[dayName][existingEntryIdx] =
+        newEntry;
+    } else {
+      processedRoutineData.value.routine_data[dayName].push(newEntry);
+    }
+
+    updateDraftCache();
+    isEditModalVisible.value = false;
+    isEditingProcessedRoutine.value = false;
+    editedSlot.value = null;
+    currentDayIndex.value = null;
+    currentTimeslotId.value = null;
+    clearErrors();
+    toast.add({
+      severity: "success",
+      summary: "Success",
+      detail: "Preview slot updated and cached.",
+      life: 3000,
+    });
+    return;
   }
 
   try {
@@ -886,6 +1166,7 @@ const saveEditedSlot = async () => {
       course: editedSlot.value.course,
       teacher: editedSlot.value.teacher,
       routine: routineStore.routineData?.slug,
+      slot_count: effectiveSlotCount,
     });
     await fetchRoutine();
     isEditModalVisible.value = false;
@@ -945,10 +1226,10 @@ const clearSlot = async (dayId, timeslotId) => {
 
   try {
     await apiClient.delete("/routine-data/delete_slot/", {
-      data: {
+      params: {
         day_of_week: dayId,
         time_slot: timeslotId,
-        routine: routineStore.routineData?.slug,
+        routine: routineSlug,
       },
     });
 
@@ -996,6 +1277,7 @@ const clearSlot = async (dayId, timeslotId) => {
 
 const closeEditModal = () => {
   isEditModalVisible.value = false;
+  isEditingProcessedRoutine.value = false;
   editedSlot.value = null;
   currentDayIndex.value = null;
   currentTimeslotId.value = null;
@@ -1057,6 +1339,78 @@ const openRoutineInfoModal = async () => {
     "isRoutineInfoModalVisible set to:",
     isRoutineInfoModalVisible.value,
   ); // Added for debugging
+};
+
+const draggedSlot = ref(null);
+
+const onDragStart = (event, dayId, slotId) => {
+  const dayData = routineData.value.days.find((day) => day.id === dayId);
+  const slot = dayData.slots.find((s) => s.id === slotId);
+  if (slot && (slot.course || slot.teacher)) {
+    draggedSlot.value = { dayId, slotId, ...slot };
+    event.dataTransfer.effectAllowed = "move";
+    // For Firefox support
+    event.dataTransfer.setData("text/plain", JSON.stringify({ dayId, slotId }));
+  } else {
+    event.preventDefault();
+  }
+};
+
+const onDragOver = (event) => {
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+};
+
+const onDrop = async (event, targetDayId, targetSlotId) => {
+  event.preventDefault();
+  if (!draggedSlot.value) return;
+
+  const { dayId: sourceDayId, slotId: sourceSlotId } = draggedSlot.value;
+
+  // Don't do anything if dropped on the same slot
+  if (sourceDayId === targetDayId && sourceSlotId === targetSlotId) {
+    draggedSlot.value = null;
+    return;
+  }
+
+  try {
+    // 1. Save to the new slot
+    await apiClient.post("/routine-data/", {
+      day_of_week: targetDayId,
+      time_slot: targetSlotId,
+      course: draggedSlot.value.course?.id || draggedSlot.value.course,
+      teacher: draggedSlot.value.teacher?.slug || draggedSlot.value.teacher,
+      routine: routineSlug,
+      slot_count: draggedSlot.value.colspan || 1,
+    });
+
+    // 2. Clear the old slot - using params for DELETE is more robust
+    await apiClient.delete("/routine-data/delete_slot/", {
+      params: {
+        day_of_week: sourceDayId,
+        time_slot: sourceSlotId,
+        routine: routineSlug,
+      },
+    });
+
+    await fetchRoutine();
+    toast.add({
+      severity: "success",
+      summary: "Success",
+      detail: "Slot moved successfully.",
+      life: 3000,
+    });
+  } catch (error) {
+    console.error("Error moving slot:", error);
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to move slot. " + (error.response?.data?.error || ""),
+      life: 3000,
+    });
+  } finally {
+    draggedSlot.value = null;
+  }
 };
 
 const closeRoutineInfoModal = () => {
@@ -1182,6 +1536,420 @@ const saveRoutineInfo = async () => {
   }
 };
 
+const openUploadDrawer = () => {
+  isUploadDrawerVisible.value = true;
+  uploadFile.value = null;
+};
+
+const onFileSelect = (event) => {
+  uploadFile.value = event.files[0];
+};
+
+const processFile = async () => {
+  if (!uploadFile.value) return;
+
+  isProcessing.value = true;
+  const formData = new FormData();
+  formData.append("file", uploadFile.value);
+
+  try {
+    const response = await apiClient.post("/routines/upload/", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+
+    const apiResponse = response.data.data || response.data;
+    if (apiResponse && typeof apiResponse === "object") {
+      await initializeProcessedRoutine(apiResponse);
+    }
+  } catch (err) {
+    console.error("Error processing routine file:", err);
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to process routine file.",
+      life: 3000,
+    });
+  } finally {
+    isProcessing.value = false;
+  }
+};
+
+const initializeProcessedRoutine = async (
+  routineDataFromAPI,
+  existingDraftId = null,
+) => {
+  try {
+    if (processedTimeslots.value.length === 0) {
+      const timeslotsResponse = await apiClient.get("/routines/timeslots/");
+      processedTimeslots.value = timeslotsResponse.data;
+    }
+
+    const daysResponse = await apiClient.get("/routines/days/");
+    const daysData = daysResponse.data;
+
+    const dayOrder = [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday",
+    ];
+    const orderedDays = dayOrder
+      .map((dayName) =>
+        daysData.find((d) => d.name.toLowerCase() === dayName.toLowerCase()),
+      )
+      .filter((d) => d);
+
+    initProcessedRoutine(orderedDays, processedTimeslots.value, {
+      department: routineDataFromAPI.department,
+      year: routineDataFromAPI.year,
+      batch: routineDataFromAPI.batch,
+      semester: routineDataFromAPI.semester,
+    });
+
+    const routineDataStructured = routineDataFromAPI.routine_data || {};
+    populateRoutineFromExtractedData(
+      routineDataStructured,
+      processedTimeslots.value,
+      {
+        department: routineDataFromAPI.department,
+        year: routineDataFromAPI.year,
+        batch: routineDataFromAPI.batch,
+        semester: routineDataFromAPI.semester,
+        effective_from: routineDataFromAPI.effective_from,
+        routine_year: routineDataFromAPI.routine_year,
+      },
+    );
+
+    processedRoutineData.value = routineDataFromAPI;
+
+    // Save to drafts if not already there
+    const draftId =
+      existingDraftId || routineDataFromAPI.id || Date.now().toString();
+    if (!processedRoutineData.value.id) processedRoutineData.value.id = draftId;
+
+    const existingDraftIndex = processedDrafts.value.findIndex(
+      (d) => d.id === draftId,
+    );
+
+    const draftData = {
+      id: draftId,
+      name:
+        routineDataFromAPI.name || `Routine_${new Date().toLocaleDateString()}`,
+      timestamp: new Date().toISOString(),
+      data: routineDataFromAPI,
+      status: "Draft",
+    };
+
+    if (existingDraftIndex === -1) {
+      processedDrafts.value.push(draftData);
+    } else {
+      processedDrafts.value[existingDraftIndex] = draftData;
+    }
+    saveDraftsToStorage();
+
+    showProcessedRoutine.value = true;
+    isUploadDrawerVisible.value = false;
+  } catch (error) {
+    console.error("Error initializing processed routine:", error);
+  }
+};
+
+const closeProcessedRoutineModal = () => {
+  showProcessedRoutine.value = false;
+  processedRoutineData.value = null;
+};
+
+const previewDraft = (draft) => {
+  initializeProcessedRoutine(draft.data, draft.id);
+};
+
+const onProcessedRoutineDrop = ({ source, target }) => {
+  if (!processedRoutine.value || !processedRoutineData.value) return;
+
+  const { dayId: sourceDayId, slotId: sourceSlotId } = source;
+  const { dayId: targetDayId, slotId: targetSlotId } = target;
+
+  // Don't do anything if dropped on the same slot
+  if (sourceDayId === targetDayId && sourceSlotId === targetSlotId) return;
+
+  const sourceDay = processedRoutine.value.days.find(
+    (d) => d.id === sourceDayId,
+  );
+  const targetDay = processedRoutine.value.days.find(
+    (d) => d.id === targetDayId,
+  );
+  if (!sourceDay || !targetDay) return;
+
+  const targetSlot = targetDay.slots.find((s) => s.id === targetSlotId);
+  if (!targetSlot || targetSlot.type === "break" || targetSlot.type === "lunch")
+    return;
+
+  // 1. Update UI structure (processedRoutine)
+  const sourceSlotInUI = sourceDay.slots.find((s) => s.id === sourceSlotId);
+  if (sourceSlotInUI) {
+    const course = sourceSlotInUI.course;
+    const teacher = sourceSlotInUI.teacher;
+    const room = sourceSlotInUI.room;
+    const note = sourceSlotInUI.note;
+    const colspan = sourceSlotInUI.colspan;
+
+    // Clear source
+    sourceSlotInUI.course = null;
+    sourceSlotInUI.teacher = null;
+    sourceSlotInUI.room = null;
+    sourceSlotInUI.note = null;
+    sourceSlotInUI.type = "empty";
+    sourceSlotInUI.colspan = 1;
+
+    // Restore hidden slots if any at source
+    const sourceIdx = sourceDay.slots.indexOf(sourceSlotInUI);
+    for (let i = 1; i < colspan; i++) {
+      if (sourceDay.slots[sourceIdx + i]?.type === "hidden") {
+        sourceDay.slots[sourceIdx + i].type = "empty";
+      }
+    }
+
+    // If target was already booked, we need to clear its hidden slots too
+    if (targetSlot.type === "Available" && targetSlot.colspan > 1) {
+      const targetIdx = targetDay.slots.indexOf(targetSlot);
+      for (let i = 1; i < targetSlot.colspan; i++) {
+        if (targetDay.slots[targetIdx + i]?.type === "hidden") {
+          targetDay.slots[targetIdx + i].type = "empty";
+        }
+      }
+    }
+
+    // Set target
+    targetSlot.course = course;
+    targetSlot.teacher = teacher;
+    targetSlot.room = room;
+    targetSlot.note = note;
+    targetSlot.type = "Available";
+    targetSlot.colspan = colspan;
+
+    // Recalculate colspans for both days
+    slotColspan(sourceDay.slots);
+    slotColspan(targetDay.slots);
+  }
+
+  // 2. Update raw data structure (processedRoutineData)
+  const sourceDayName = sourceDay.day;
+  const targetDayName = targetDay.day;
+
+  if (processedRoutineData.value.routine_data) {
+    // Ensure both days exist in routine_data
+    if (!processedRoutineData.value.routine_data[sourceDayName]) {
+      processedRoutineData.value.routine_data[sourceDayName] = [];
+    }
+    if (!processedRoutineData.value.routine_data[targetDayName]) {
+      processedRoutineData.value.routine_data[targetDayName] = [];
+    }
+
+    const sourceEntries =
+      processedRoutineData.value.routine_data[sourceDayName];
+    const targetEntries =
+      processedRoutineData.value.routine_data[targetDayName];
+
+    // Find slot index in timeslots
+    const sourceSlotIdx = processedTimeslots.value.findIndex(
+      (ts) => (ts.id || ts.timeslot_id) === sourceSlotId,
+    );
+    const targetSlotIdx = processedTimeslots.value.findIndex(
+      (ts) => (ts.id || ts.timeslot_id) === targetSlotId,
+    );
+
+    // Find source entry
+    const entryIdx = sourceEntries.findIndex((e) => e.slot === sourceSlotIdx);
+    if (entryIdx !== -1) {
+      const entry = sourceEntries.splice(entryIdx, 1)[0];
+      entry.slot = targetSlotIdx;
+
+      // Check if target already has an entry and remove it (replacement)
+      const existingTargetIdx = targetEntries.findIndex(
+        (e) => e.slot === targetSlotIdx,
+      );
+      if (existingTargetIdx !== -1) {
+        targetEntries.splice(existingTargetIdx, 1);
+      }
+
+      targetEntries.push(entry);
+    }
+  }
+
+  // 3. Update cache
+  updateDraftCache();
+
+  toast.add({
+    severity: "success",
+    summary: "Updated",
+    detail: "Preview updated and saved to cache.",
+    life: 2000,
+  });
+};
+
+const updateDraftCache = () => {
+  const draftId = processedRoutineData.value.id;
+  if (draftId) {
+    const draftIndex = processedDrafts.value.findIndex((d) => d.id === draftId);
+    if (draftIndex !== -1) {
+      processedDrafts.value[draftIndex].data = {
+        ...processedRoutineData.value,
+      };
+      processedDrafts.value[draftIndex].timestamp = new Date().toISOString();
+      saveDraftsToStorage();
+    }
+  }
+};
+
+const onProcessedRoutineEdit = async ({ dayData, slot }) => {
+  currentDayIndex.value = dayData.id;
+  currentTimeslotId.value = slot.id;
+  isEditingProcessedRoutine.value = true;
+
+  slotToEdit.value = slot;
+  await getCourse();
+
+  editedSlot.value = {
+    course: slot.course?.id || slot.course?.code || slot.course,
+    teacher: slot.teacher?.slug || slot.teacher?.code || slot.teacher,
+    slot_count: slot.colspan || 1,
+  };
+  isEditModalVisible.value = true;
+};
+
+const onProcessedRoutineDelete = ({ dayData, slot }) => {
+  if (!confirm("Are you sure you want to clear this slot in the preview?")) {
+    return;
+  }
+
+  const originalColspan = slot.colspan || 1;
+  slot.course = null;
+  slot.teacher = null;
+  slot.room = null;
+  slot.note = null;
+  slot.type = "empty";
+  slot.colspan = 1;
+
+  // Restore hidden slots
+  const currentSlotIndex = dayData.slots.indexOf(slot);
+  for (let i = 1; i < originalColspan; i++) {
+    const nextSlot = dayData.slots[currentSlotIndex + i];
+    if (nextSlot?.type === "hidden") {
+      nextSlot.type = "empty";
+    }
+  }
+  slotColspan(dayData.slots);
+
+  // Update raw data structure
+  const dayName = dayData.day;
+  if (processedRoutineData.value.routine_data?.[dayName]) {
+    const timeslotIdx = processedTimeslots.value.findIndex(
+      (ts) => (ts.id || ts.timeslot_id) === slot.id,
+    );
+    const entryIdx = processedRoutineData.value.routine_data[dayName].findIndex(
+      (e) => e.slot === timeslotIdx,
+    );
+    if (entryIdx !== -1) {
+      processedRoutineData.value.routine_data[dayName].splice(entryIdx, 1);
+    }
+  }
+
+  updateDraftCache();
+  toast.add({
+    severity: "success",
+    summary: "Deleted",
+    detail: "Slot cleared in preview.",
+    life: 2000,
+  });
+};
+
+const approveProcessedRoutine = async () => {
+  if (!processedRoutineData.value || !processedRoutine.value) return;
+
+  try {
+    isProcessing.value = true;
+    const routineSlug = route.params.slug;
+
+    // Extract routine data into a flat array of slots to update
+    const slotsToUpdate = [];
+    processedRoutine.value.days.forEach((day) => {
+      day.slots.forEach((slot) => {
+        if (slot.course && slot.teacher) {
+          slotsToUpdate.push({
+            day_of_week: day.id,
+            time_slot: slot.id,
+            course: slot.course.id || slot.course.code || slot.course,
+            teacher: slot.teacher.slug || slot.teacher.code || slot.teacher,
+            routine: routineSlug,
+            slot_count: slot.colspan || 1,
+          });
+        }
+      });
+    });
+
+    if (slotsToUpdate.length === 0) {
+      toast.add({
+        severity: "warn",
+        summary: "Warning",
+        detail: "No valid slots found to update.",
+        life: 3000,
+      });
+      return;
+    }
+
+    let successCount = 0;
+    for (const slotData of slotsToUpdate) {
+      try {
+        await apiClient.post("/routine-data/", slotData);
+        successCount++;
+      } catch (err) {
+        console.error(
+          `Failed to update slot: Day ${slotData.day_of_week}, Slot ${slotData.time_slot}`,
+          err,
+        );
+      }
+    }
+
+    await fetchRoutine();
+
+    // Remove from drafts upon successful approval
+    const draftId = processedRoutineData.value.id;
+    if (draftId) {
+      const draftIndex = processedDrafts.value.findIndex(
+        (d) => d.id === draftId,
+      );
+      if (draftIndex !== -1) {
+        processedDrafts.value.splice(draftIndex, 1);
+        saveDraftsToStorage();
+      }
+    }
+
+    toast.add({
+      severity: "success",
+      summary: "Success",
+      detail: `Successfully updated ${successCount} slots from PDF.`,
+      life: 3000,
+    });
+
+    showProcessedRoutine.value = false;
+  } catch (error) {
+    console.error("Error applying routine data:", error);
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to apply routine data.",
+      life: 3000,
+    });
+  } finally {
+    isProcessing.value = false;
+  }
+};
+
 const fetchRoutine = async () => {
   try {
     const routineResponse = await apiClient.get(`/routines/${routineSlug}`);
@@ -1203,6 +1971,8 @@ const editRoom = (slug) => {
 };
 
 onMounted(async () => {
+  loadDraftsFromStorage();
+  await routineStore.fetchAppSettings();
   await fetchStaticData();
   if (
     !routineStore.routineData ||

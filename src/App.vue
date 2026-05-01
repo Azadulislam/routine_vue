@@ -1,7 +1,7 @@
 <template>
   <div id="app">
     <Header v-if="!isLoginPage" />
-    <main>
+    <main class="min-h-[calc(100vh-10.6rem)]">
       <router-view />
     </main>
     <Footer v-if="!isLoginPage" />
