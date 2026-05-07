@@ -152,11 +152,16 @@
             </div>
             <div class="p-4">
               <ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">
-                <li>MAH - Md. Ariful Haque, Assistant Professor, IPE, RUET</li>
-                <li>NH - Md Nazmul Hossain, Lecturer, CSE, AMUST</li>
-                <li>SI - Sakib Imtiaz, Lecturer, CSE, AMUST</li>
-                <li>MTI - Md. Touhidul Islam, Lecturer, CSE, AMUST</li>
-                <li>SIA - Saniul Islam Anik, Lecturer, CSE, AMUST</li>
+                <li v-if="routineTeachers.length === 0">
+                  No faculty members found in this routine.
+                </li>
+                <li
+                  v-for="teacher in routineTeachers"
+                  :key="teacher.code || teacher.teacher_code"
+                >
+                  {{ teacher.teacher_code || teacher.code }} -
+                  {{ teacher.first_name }} {{ teacher.last_name }}
+                </li>
               </ul>
             </div>
           </div>
@@ -172,18 +177,28 @@
             </div>
             <div class="p-4">
               <ul class="list-disc pl-5 text-gray-700 dark:text-gray-300">
-                <li>CSE 3100 - Web Based Application Lab/Project</li>
-                <li>CSE 3101 - Database Systems</li>
-                <li>CSE 3102 - Database Systems Sessional</li>
-                <li>CSE 3103 - Data Communication</li>
-                <li>CSE 3104 - Data Communication Sessional</li>
-                <li>CSE 3105 - Microprocessors and Assembly Language</li>
-                <li>
-                  CSE 3106 - Microprocessors and Assembly Language Sessional
+                <li v-if="routineCourses.length === 0">
+                  No courses found in this routine.
                 </li>
-                <li>CSE 3108 - Technical Writing and Presentation Sessional</li>
-                <li>Math 3101 - Mathematics-V</li>
-                <li>Hum 3101 - Industrial Law and Safety Management</li>
+                <li
+                  v-for="course in routineCourses"
+                  :key="course.code || course.course_code"
+                >
+                  {{ course.course_code || course.code }} - {{ course.name }}
+                  <span
+                    v-if="course.teachers && course.teachers.length > 0"
+                    class="text-gray-500 text-sm italic"
+                  >
+                    ({{
+                      course.teachers
+                        .map(
+                          (t) =>
+                            t.name || `${t.first_name} ${t.last_name || ""}`,
+                        )
+                        .join(", ")
+                    }})
+                  </span>
+                </li>
               </ul>
             </div>
           </div>
@@ -278,6 +293,29 @@ const routineSlug = route.params.slug;
 
 const roomError = ref("");
 const routineData = ref([]);
+const routineCourses = ref([]);
+const routineTeachers = ref([]);
+
+const extractCoursesAndTeachers = () => {
+  const courses = new Map();
+  const teachers = new Map();
+
+  routineData.value.days?.forEach((day) => {
+    day.slots.forEach((slot) => {
+      const courseCode = slot.course?.course_code || slot.course?.code;
+      if (slot.course && courseCode) {
+        courses.set(courseCode, slot.course);
+      }
+      const teacherCode = slot.teacher?.teacher_code || slot.teacher?.code;
+      if (slot.teacher && teacherCode) {
+        teachers.set(teacherCode, slot.teacher);
+      }
+    });
+  });
+
+  routineCourses.value = Array.from(courses.values());
+  routineTeachers.value = Array.from(teachers.values());
+};
 
 const departmentName = computed(() => {
   return routineData.value.department?.department_name || "Department Name";
@@ -436,6 +474,7 @@ const initializeRoutineData = () => {
     ...routineHead.value,
     days: initialRoutineD,
   };
+  extractCoursesAndTeachers();
 };
 
 const classrooms = ref([

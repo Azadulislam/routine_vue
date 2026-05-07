@@ -202,6 +202,19 @@
                   :key="course.code || course.course_code"
                 >
                   {{ course.course_code || course.code }} - {{ course.name }}
+                  <span
+                    v-if="course.teachers && course.teachers.length > 0"
+                    class="text-gray-500 text-sm italic"
+                  >
+                    ({{
+                      course.teachers
+                        .map(
+                          (t) =>
+                            t.name || `${t.first_name} ${t.last_name || ""}`,
+                        )
+                        .join(", ")
+                    }})
+                  </span>
                 </li>
               </ul>
             </div>

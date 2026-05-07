@@ -20,6 +20,16 @@
         responsiveLayout="scroll"
         class="p-datatable-sm"
       >
+        <template #empty>
+          <div class="p-8 text-center">
+            <p v-if="!error" class="text-gray-500 text-lg">
+              No routine created.
+            </p>
+            <p v-else class="text-yellow-600 text-lg">
+              Error loading data. Showing default routines.
+            </p>
+          </div>
+        </template>
         <Column field="name" header="Routine Name"></Column>
         <Column field="department" header="Department"></Column>
         <Column field="batch" header="Batch"></Column>
@@ -563,6 +573,7 @@ const dummyRoutines = ref([
 const fetchRoutines = async () => {
   try {
     loading.value = true;
+    error.value = null; // Clear previous errors
     const response = await apiClient.get("/routines/");
     if (response.data && response.data.length > 0) {
       var routinesData = [];
@@ -581,11 +592,15 @@ const fetchRoutines = async () => {
       });
       routines.value = routinesData;
     } else {
-      routines.value = dummyRoutines.value;
+      // If routines are empty, show no routine created
+      routines.value = [];
     }
   } catch (err) {
+    // If there is any error, show the default/dummy routines
     error.value =
-      "Failed to fetch routines: " + err.message + ". Using dummy data.";
+      "Failed to fetch routines: " +
+      err.message +
+      ". Showing default routines.";
     console.error(err);
     routines.value = dummyRoutines.value;
   } finally {
@@ -612,7 +627,6 @@ const fetchFormData = async () => {
       name: s.title || "Unnamed Semester",
       code: s.semester_id,
     }));
-    enableImageProcessing.value = response.data.enable_image_processing ?? true;
     console.log(semesters.value);
   } catch (error) {
     console.error("Error fetching form data:", error);
@@ -701,20 +715,16 @@ const createRoutine = async () => {
     // const detailedRoutineResponse = await apiClient.get(`/routine-data/${response.data.slug}`);
     // routineStore.setRoutineData(detailedRoutineResponse.data);
 
-    const department = departments.value.find(
-      (d) => d.code === newRoutine.value.department,
-    );
-    const year = years.value.find((y) => y.code === newRoutine.value.year);
-    const semester = semesters.value.find(
-      (s) => s.code === newRoutine.value.semester,
-    );
-
     const newRoutineData = {
-      id: response.data.id,
-      name: newRoutine.value.name,
-      department: department ? department.name : "",
-      year: year ? year.name : "",
-      semester: semester ? semester.title : "",
+      name: response.data.name,
+      slug: response.data.slug,
+      department: response.data.department?.department_name || "",
+      batch: response.data.batch?.batch_name || "",
+      year: response.data.year?.title || "",
+      semester: response.data.semester?.title || "",
+      effective_from: response.data.effective_from,
+      routine_year: response.data.routine_year,
+      status: response.data.status?.slug || "draft",
     };
     routines.value.push(newRoutineData);
 
