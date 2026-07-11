@@ -94,6 +94,16 @@
               @click="editRoom(slotProps.data.slug)"
             />
             <Button
+              v-if="
+                slotProps.data.status === 'published-routine' ||
+                slotProps.data.status === 'archived-routine'
+              "
+              icon="pi pi-copy"
+              class="p-button-rounded p-button-text p-button-secondary"
+              @click="openDuplicateModal(slotProps.data)"
+              title="Duplicate Routine"
+            />
+            <Button
               icon="pi pi-trash"
               class="p-button-rounded p-button-text p-button-danger"
               @click="deleteRoutine(slotProps.data.slug)"
@@ -330,6 +340,42 @@
     </Drawer>
 
     <ConfirmDialog></ConfirmDialog>
+
+    <Dialog
+      v-model:visible="duplicateDialogVisible"
+      header="Duplicate Routine"
+      :modal="true"
+      class="!w-full md:!w-80 lg:!w-[30rem]"
+    >
+      <div class="p-fluid">
+        <div class="field mb-4">
+          <label for="newRoutineName" class="font-bold block mb-2"
+            >New Routine Name</label
+          >
+          <InputText
+            id="newRoutineName"
+            v-model="newRoutineName"
+            type="text"
+            class="w-full"
+            placeholder="Enter new routine name"
+          />
+        </div>
+      </div>
+      <template #footer>
+        <Button
+          label="Cancel"
+          icon="pi pi-times"
+          @click="duplicateDialogVisible = false"
+          class="p-button-text"
+        />
+        <Button
+          label="Duplicate"
+          icon="pi pi-check"
+          @click="handleDuplicate"
+          :loading="duplicating"
+        />
+      </template>
+    </Dialog>
   </div>
 </template>
 
@@ -346,6 +392,7 @@ import Column from "primevue/column";
 import Message from "primevue/message"; // Import Message
 import Popover from "primevue/popover";
 import ConfirmDialog from "primevue/confirmdialog";
+import Dialog from "primevue/dialog";
 import { useConfirm } from "primevue/useconfirm";
 import { useRouter } from "vue-router";
 import { useRoutineStore } from "../stores/routine";
@@ -365,6 +412,42 @@ const statusOverlayPanel = ref(null);
 const currentRoutineSlug = ref(null);
 
 const displayModal = ref(false);
+const duplicateDialogVisible = ref(false);
+const routineToDuplicate = ref(null);
+const newRoutineName = ref("");
+const duplicating = ref(false);
+
+const openDuplicateModal = (routine) => {
+  routineToDuplicate.value = routine;
+  newRoutineName.value = `${routine.name} (Copy)`;
+  duplicateDialogVisible.value = true;
+};
+
+const handleDuplicate = async () => {
+  if (!newRoutineName.value.trim()) {
+    return;
+  }
+
+  try {
+    duplicating.value = true;
+    const duplicatedRoutine = await routineStore.duplicateRoutine(
+      routineToDuplicate.value.slug,
+      newRoutineName.value,
+    );
+    duplicateDialogVisible.value = false;
+    // Refresh the list
+    await fetchRoutines();
+    // Optionally redirect to edit page
+    router.push({
+      name: "RoutineEdit",
+      params: { slug: duplicatedRoutine.slug },
+    });
+  } catch (err) {
+    console.error("Error duplicating routine:", err);
+  } finally {
+    duplicating.value = false;
+  }
+};
 
 // Function to get the status label from the status value
 const getStatusLabel = (statusValue) => {

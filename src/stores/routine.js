@@ -53,6 +53,18 @@ export const useRoutineStore = defineStore("routine", () => {
   const filterStatusByType = (type) =>
     allStatus.value.filter((status) => status.type === type);
 
+  async function duplicateRoutine(slug, name) {
+    try {
+      const response = await apiClient.post(`/routines/${slug}/duplicate/`, {
+        name,
+      });
+      return response.data;
+    } catch (err) {
+      console.error("Failed to duplicate routine:", err);
+      throw err;
+    }
+  }
+
   return {
     routineData,
     setRoutineData,
@@ -64,5 +76,6 @@ export const useRoutineStore = defineStore("routine", () => {
     getStatusBySlug,
     getStatusByTitle,
     filterStatusByType,
+    duplicateRoutine,
   };
 });

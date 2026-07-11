@@ -48,6 +48,17 @@
               class="p-button-secondary"
               @click="editRoom(routineSlug)"
             />
+            <Button
+              v-if="
+                routineStore.routineData?.status?.slug ===
+                  'published-routine' ||
+                routineStore.routineData?.status?.slug === 'archived-routine'
+              "
+              icon="pi pi-copy"
+              label="Duplicate"
+              class="p-button-secondary"
+              @click="openDuplicateModal"
+            />
           </div>
         </div>
       </div>
@@ -592,6 +603,42 @@
       />
     </template>
   </Dialog>
+
+  <Dialog
+    v-model:visible="duplicateDialogVisible"
+    header="Duplicate Routine"
+    :modal="true"
+    class="!w-full md:!w-80 lg:!w-[30rem]"
+  >
+    <div class="p-fluid">
+      <div class="field mb-4">
+        <label for="newRoutineName" class="font-bold block mb-2"
+          >New Routine Name</label
+        >
+        <InputText
+          id="newRoutineName"
+          v-model="newRoutineName"
+          type="text"
+          class="w-full"
+          placeholder="Enter new routine name"
+        />
+      </div>
+    </div>
+    <template #footer>
+      <Button
+        label="Cancel"
+        icon="pi pi-times"
+        @click="duplicateDialogVisible = false"
+        class="p-button-text"
+      />
+      <Button
+        label="Duplicate"
+        icon="pi pi-check"
+        @click="handleDuplicate"
+        :loading="duplicating"
+      />
+    </template>
+  </Dialog>
 </template>
 
 <script setup>
@@ -616,6 +663,55 @@ import apiClient from "../axios";
 
 const isEditModalVisible = ref(false);
 const isRoutineInfoModalVisible = ref(false);
+const duplicateDialogVisible = ref(false);
+const newRoutineName = ref("");
+const duplicating = ref(false);
+
+const openDuplicateModal = () => {
+  const routine = routineStore.routineData;
+  newRoutineName.value = `${routine.name} (Copy)`;
+  duplicateDialogVisible.value = true;
+};
+
+const handleDuplicate = async () => {
+  if (!newRoutineName.value.trim()) {
+    return;
+  }
+
+  try {
+    duplicating.value = true;
+    const duplicatedRoutine = await routineStore.duplicateRoutine(
+      routineSlug,
+      newRoutineName.value,
+    );
+    duplicateDialogVisible.value = false;
+    toast.add({
+      severity: "success",
+      summary: "Success",
+      detail: "Routine duplicated successfully.",
+      life: 3000,
+    });
+    // Redirect to the new routine's edit page
+    router.push({
+      name: "RoutineEdit",
+      params: { slug: duplicatedRoutine.slug },
+    });
+    // Since we're on the same component but with a different slug,
+    // we might need to manually trigger a fetch or rely on onMounted if the router handles it.
+    // In many Vue setups, changing the slug param will reuse the component.
+  } catch (err) {
+    console.error("Error duplicating routine:", err);
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: err.response?.data?.error || "Failed to duplicate routine.",
+      life: 3000,
+    });
+  } finally {
+    duplicating.value = false;
+  }
+};
+
 const loadingCourses = ref(false);
 const editedSlot = ref(null);
 const editedRoutineInfo = ref({
@@ -634,7 +730,17 @@ const orgStore = useOrgStore();
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
-const routineSlug = route.params.slug; // Get slug from route
+let routineSlug = route.params.slug; // Get slug from route
+
+watch(
+  () => route.params.slug,
+  (newSlug) => {
+    if (newSlug) {
+      routineSlug = newSlug;
+      fetchRoutine();
+    }
+  },
+);
 
 const courseError = ref("");
 const teacherError = ref("");
@@ -866,6 +972,7 @@ const getCourse = async () => {
           semester: routine.semester.slug,
           timeslot: currentTimeslotId.value,
           day_of_week: currentDayIndex.value,
+          routine_slug: routine.slug || routine.id,
         },
       );
       courses.value = response.data.map((course) => ({
@@ -926,7 +1033,11 @@ watch(
             teacher_code: t.code,
             status: t.status,
             availability: t.availability,
-            disabled: t.availability !== "Available",
+            disabled:
+              t.availability !== "Available" &&
+              (slotToEdit.value.teacher?.slug ||
+                slotToEdit.value.teacher?.code ||
+                slotToEdit.value.teacher) !== (t.slug || t.code),
           }));
 
           if (teachers.value.length === 1) {
